@@ -155,3 +155,19 @@ func TestInboundBundlesOfflineNodeDefersDelivery(t *testing.T) {
 		t.Fatalf("pending delivery not queued: %v", err)
 	}
 }
+
+func TestInboundBundleRejectsChangedDestination(t *testing.T) {
+	b, second, _ := bundleFixtures(t)
+	change := BundleChange{Bundle: b}
+	preview, err := PreviewInboundBundle(change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change.Token = preview.Token
+	if err := database.GetDB().Model(&model.Inbound{}).Where("id=?", second).Update("tag", "new-destination").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err = ApplyInboundBundle(change); !errors.Is(err, errBundleChanged) {
+		t.Fatalf("changed destination accepted: %v", err)
+	}
+}

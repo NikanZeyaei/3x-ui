@@ -31,11 +31,12 @@ type BundleClient struct {
 }
 
 type BundleInbound struct {
-	ID       int            `json:"id"`
-	Tag      string         `json:"tag"`
-	Remark   string         `json:"remark"`
-	Protocol model.Protocol `json:"protocol"`
-	NodeID   *int           `json:"nodeId,omitempty"`
+	SnapshotRevision string         `json:"-"`
+	ID               int            `json:"id"`
+	Tag              string         `json:"tag"`
+	Remark           string         `json:"remark"`
+	Protocol         model.Protocol `json:"protocol"`
+	NodeID           *int           `json:"nodeId,omitempty"`
 }
 
 type BundleList struct {
@@ -148,7 +149,7 @@ func planBundles(tx *gorm.DB, list *BundleList, edit *BundleChange) (*bundlePlan
 	if err := tx.Model(&model.ClientRecord{}).Select("id,email,group_name").Order("id").Scan(&list.Clients).Error; err != nil {
 		return nil, err
 	}
-	if err := tx.Model(&model.Inbound{}).Select("id,tag,remark,protocol,node_id").Where("protocol IN ?", bundleProtocols).Order("id").Scan(&list.Inbounds).Error; err != nil {
+	if err := tx.Model(&model.Inbound{}).Select("id,tag,remark,protocol,node_id,snapshot_revision").Where("protocol IN ?", bundleProtocols).Order("id").Scan(&list.Inbounds).Error; err != nil {
 		return nil, err
 	}
 	clients := map[int]BundleClient{}
@@ -219,8 +220,16 @@ func planBundles(tx *gorm.DB, list *BundleList, edit *BundleChange) (*bundlePlan
 		for _, c := range plan.add {
 			slices.SortFunc(c, func(a, b BundleClient) int { return a.ID - b.ID })
 		}
+		// A tag, protocol, node or other configuration change can redirect
+		// access without changing the number of links in the preview.
+		revisions := make(map[int]string)
+		for _, inbound := range list.Inbounds {
+			if inboundIDs[inbound.ID] || len(plan.remove[inbound.ID]) > 0 {
+				revisions[inbound.ID] = inbound.SnapshotRevision
+			}
+		}
 		digest := sha256.New()
-		if err := json.NewEncoder(digest).Encode([]any{edit.Bundle, edit.Delete, plan.generation, list.Bundles, plan.add, plan.remove}); err != nil {
+		if err := json.NewEncoder(digest).Encode([]any{edit.Bundle, edit.Delete, plan.generation, revisions, list.Bundles, plan.add, plan.remove}); err != nil {
 			return nil, err
 		}
 		plan.preview.Token = fmt.Sprintf("%x", digest.Sum(nil))
@@ -231,6 +240,11 @@ func planBundles(tx *gorm.DB, list *BundleList, edit *BundleChange) (*bundlePlan
 func ApplyInboundBundle(change BundleChange) (*BundleResult, error) {
 	bundleMu.Lock()
 	defer bundleMu.Unlock()
+	end, ok := BeginDatabaseWork()
+	if !ok {
+		return nil, ErrDatabaseRestoring
+	}
+	defer end()
 	var plan *bundlePlan
 	err := runSerializedTx(func(tx *gorm.DB) error {
 		var err error
@@ -263,6 +277,11 @@ func ReconcileInboundBundles() {
 		return
 	}
 	defer bundleMu.Unlock()
+	end, ok := BeginDatabaseWork()
+	if !ok {
+		return
+	}
+	defer end()
 	db := database.GetDB()
 	var enabled int
 	if err := db.Raw("SELECT 1 WHERE EXISTS (SELECT 1 FROM inbound_bundles) OR EXISTS (SELECT 1 FROM client_inbounds WHERE bundle_managed = ?)", true).Scan(&enabled).Error; err != nil {
