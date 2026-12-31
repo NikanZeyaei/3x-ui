@@ -838,6 +838,8 @@ export default function GroupsPage() {
             <ClientBulkAdjustModal
               open
               count={adjustScope.count}
+              reviewTarget={{ group: adjustScope.group, scopeToken: adjustScope.scopeToken }}
+              onReviewed={invalidate}
               onOpenChange={setAdjustOpen}
               onSubmit={async (addDays, addBytes, flow, limitHwid, adTag, externalLinks) => {
                 const { group, scopeToken } = adjustScope;

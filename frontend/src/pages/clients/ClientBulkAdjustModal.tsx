@@ -15,6 +15,7 @@ import {
 } from '@/schemas/external-link';
 import { TLS_FLOW_CONTROL } from '@/schemas/primitives/flow';
 import { FormField } from '@/components/form/rhf';
+import BulkReview, { type ReviewTarget } from './BulkReview';
 import ClientExternalLinksFields from './ClientExternalLinksFields';
 import './ClientBulkAdjustModal.css';
 
@@ -34,6 +35,8 @@ const EMPTY: ClientBulkAdjustFormValues & ExternalLinksFormValues = {
 interface ClientBulkAdjustModalProps {
   open: boolean;
   count: number;
+  reviewTarget?: ReviewTarget;
+  onReviewed?: () => void;
   onOpenChange: (open: boolean) => void;
   onSubmit: (
     addDays: number,
@@ -48,13 +51,15 @@ interface ClientBulkAdjustModalProps {
 export default function ClientBulkAdjustModal({
   open,
   count,
+  reviewTarget,
+  onReviewed,
   onOpenChange,
   onSubmit,
 }: ClientBulkAdjustModalProps) {
   const { t } = useTranslation();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [submitting, setSubmitting] = useState(false);
-  const [mode, setMode] = useState('adjust');
+  const [mode, setMode] = useState(reviewTarget ? 'review' : 'adjust');
   const methods = useForm<ClientBulkAdjustFormValues & ExternalLinksFormValues>({
     defaultValues: EMPTY,
   });
@@ -139,8 +144,9 @@ export default function ClientBulkAdjustModal({
         onOk={handleOk}
         onCancel={() => onOpenChange(false)}
         destroyOnHidden
-        afterClose={() => setMode('adjust')}
-        width={mode === 'links' ? 800 : 520}
+        afterClose={() => setMode(reviewTarget ? 'review' : 'adjust')}
+        footer={mode === 'review' ? null : undefined}
+        width={mode === 'review' ? 720 : mode === 'links' ? 800 : 520}
       >
         <FormProvider {...methods}>
           <Form layout="vertical">
@@ -149,6 +155,21 @@ export default function ClientBulkAdjustModal({
               activeKey={mode}
               onChange={setMode}
               items={[
+                ...(reviewTarget
+                  ? [
+                      {
+                        key: 'review',
+                        label: t('bulkReview.labels.tab'),
+                        children: (
+                          <BulkReview
+                            target={reviewTarget}
+                            done={() => onReviewed?.()}
+                            close={() => onOpenChange(false)}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'adjust',
                   label: t('pages.clients.bulkAdjustSettings'),
