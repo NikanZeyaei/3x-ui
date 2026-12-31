@@ -13915,6 +13915,131 @@
         }
       }
     },
+    "/panel/api/clients/presets": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "List saved client policy presets. No credentials or client identities are included.",
+        "operationId": "get_panel_api_clients_presets",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Create a client preset or replace it by ID. Existing clients are unaffected.",
+        "operationId": "post_panel_api_clients_presets",
+        "description": "start accepts never, first, now or fixed. Use days for durations, cutoff for a fixed Unix millisecond date and totalGB in GiB. Apply the resolved policy through add or bulkCreate.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "name": "Trial",
+                "policy": {
+                  "start": "first",
+                  "days": 3,
+                  "totalGB": 2,
+                  "inboundIds": [
+                    1
+                  ],
+                  "trafficReset": "never",
+                  "trafficResetDay": 1
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/presets/delete": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Delete a saved preset without affecting clients.",
+        "operationId": "post_panel_api_clients_presets_delete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "id": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/clients/userSuggestions": {
       "get": {
         "tags": [
