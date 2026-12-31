@@ -204,6 +204,11 @@ type inboundLinkSpec struct {
 }
 
 func (s *ClientService) syncInboundDeltas(tx *gorm.DB, deltas []inboundClientDelta, prune bool, node *nodeInboundSyncResult) error {
+	if s.bundleWrite != nil && len(deltas) > 0 {
+		if err := s.bundleWrite.check(tx, deltas); err != nil {
+			return err
+		}
+	}
 	if len(deltas) == 0 {
 		return nil
 	}
@@ -785,10 +790,11 @@ func (s *ClientService) reconcileInboundLinksBatch(tx *gorm.DB, specs []inboundL
 				continue
 			}
 			toInsert = append(toInsert, model.ClientInbound{
-				ClientId:     id,
-				InboundId:    sp.inboundId,
-				FlowOverride: sp.wantedFlow[id],
-				Password:     sp.wantedPassword[id],
+				BundleManaged: s.bundleWrite != nil,
+				ClientId:      id,
+				InboundId:     sp.inboundId,
+				FlowOverride:  sp.wantedFlow[id],
+				Password:      sp.wantedPassword[id],
 			})
 			allRelinked = append(allRelinked, id)
 			if sp.nodeID != nil {

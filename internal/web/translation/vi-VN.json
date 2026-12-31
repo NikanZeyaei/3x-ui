@@ -1258,6 +1258,17 @@
       "changes": "Thay đổi"
     },
     "groups": {
+      "inboundBundles": {
+        "title": "Gói kết nối vào",
+        "new": "Gói mới",
+        "help": "Chọn kết nối vào và máy khách. Mỗi máy khách có thể thuộc nhiều gói. Gói đang bật tự động khôi phục liên kết bị thiếu.",
+        "copyGroup": "Thêm thành viên hiện tại của nhóm",
+        "preview": "Xem trước thay đổi",
+        "impact": "{affected} máy khách · Thêm {attach} liên kết · Gỡ {detach} liên kết",
+        "preserve": "Giữ nguyên liên kết thủ công và liên kết của các gói khác. Hạn mức và mức sử dụng không thay đổi.",
+        "pending": "Số liên kết đang chờ trên mọi gói: {count}. Thử lại sau mỗi hai phút.",
+        "deferred": "Đã lưu gói. Một số thay đổi đang chờ đồng bộ."
+      },
       "name": "Tên",
       "clientCount": "Client",
       "totalGroups": "Tổng số nhóm",

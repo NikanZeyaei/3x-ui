@@ -53,6 +53,7 @@ import { fetchGroupClients, type GroupBulkScope } from '@/api/groupClients';
 import { GroupSummaryListSchema, type GroupSummary } from '@/schemas/client';
 import { parseMsg } from '@/utils/zodValidate';
 import HostGroupSelect from './HostGroupSelect';
+import InboundBundles from './InboundBundles';
 import './GroupsPage.css';
 
 const SubLinksModal = lazy(() => import('../clients/SubLinksModal'));
@@ -647,6 +648,7 @@ export default function GroupsPage() {
                           >
                             {!isMobile && t('pages.groups.addGroup')}
                           </Button>
+                          <InboundBundles />
                         </div>
                       }
                     >

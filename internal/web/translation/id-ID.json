@@ -1258,6 +1258,17 @@
       "changes": "Perubahan"
     },
     "groups": {
+      "inboundBundles": {
+        "title": "Paket inbound",
+        "new": "Paket baru",
+        "help": "Pilih inbound dan klien. Setiap klien dapat bergabung dengan beberapa paket. Paket aktif akan otomatis memulihkan tautan yang hilang.",
+        "copyGroup": "Tambahkan anggota grup saat ini",
+        "preview": "Pratinjau perubahan",
+        "impact": "{affected} klien · {attach} tautan ditambah · {detach} tautan dihapus",
+        "preserve": "Penetapan manual dan tautan dari paket lain dipertahankan. Kuota dan penggunaan tidak berubah.",
+        "pending": "Tautan tertunda di semua paket: {count}. Panel mencoba lagi setiap dua menit.",
+        "deferred": "Paket disimpan. Beberapa perubahan menunggu sinkronisasi."
+      },
       "name": "Nama",
       "clientCount": "Klien",
       "totalGroups": "Total grup",

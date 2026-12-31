@@ -108,6 +108,9 @@ func logAttachError(result *BulkAttachResult, format string, args ...any) {
 }
 
 func (s *ClientService) bulkAttachRecords(inboundSvc *InboundService, records []*model.ClientRecord, inboundIds []int, result *BulkAttachResult, generation uint64) (*BulkAttachResult, bool, error) {
+	if err := s.retainManualLinks(records, inboundIds, generation); err != nil {
+		return result, false, err
+	}
 	bindings := newClientAttachBindings(generation, records)
 	// Same rule as Attach (#4834): clients.flow is unreliable when a non-flow
 	// inbound synced last, so seed from EffectiveFlow before clientWithInboundFlow.

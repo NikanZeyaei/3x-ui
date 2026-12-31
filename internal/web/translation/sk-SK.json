@@ -1258,6 +1258,17 @@
       "changes": "Zmeny"
     },
     "groups": {
+      "inboundBundles": {
+        "title": "Balíky vstupov",
+        "new": "Nový balík",
+        "help": "Vyberte vstupy a klientov. Klient môže patriť do viacerých balíkov. Aktívne balíky obnovia chýbajúce prepojenia automaticky.",
+        "copyGroup": "Pridať aktuálnych členov skupiny",
+        "preview": "Náhľad zmien",
+        "impact": "Klienti: {affected} · Pridať: {attach} · Odpojiť: {detach}",
+        "preserve": "Ručné priradenia a väzby z iných balíkov zostanú zachované. Kvóty a spotreba sa nezmenia.",
+        "pending": "Čakajúce prepojenia vo všetkých balíkoch: {count}. Ďalší pokus každé dve minúty.",
+        "deferred": "Balík je uložený. Niektoré zmeny čakajú na synchronizáciu."
+      },
       "name": "Názov",
       "clientCount": "Klienti",
       "totalGroups": "Počet skupín",
