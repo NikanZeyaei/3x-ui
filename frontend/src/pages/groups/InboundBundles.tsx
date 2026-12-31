@@ -130,7 +130,8 @@ function BundleManager({ onClose }: { onClose: () => void }) {
         return;
       }
       edit(null);
-      const pending = result.failed > 0 || result.nodePending || result.errors.length > 0;
+      const pending =
+        result.deferred || result.failed > 0 || result.nodePending || result.errors.length > 0;
       setFeedback({
         type: pending ? 'warning' : 'success',
         text: pending

@@ -2603,7 +2603,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/clients/inboundBundles/apply',
         summary:
-          'Apply the previewed bundle and reconcile memberships. Repeat the preview body with its token. The panel retries outstanding local changes every two minutes.',
+          'Save the previewed bundle. A deferred response means membership changes are queued for background reconciliation. Repeat the preview body with its token. The panel retries outstanding local changes every two minutes.',
         body: '{"bundle":{"id":0,"name":"Travel","inboundIds":[3,4],"clientIds":[7],"paused":false},"delete":false,"token":"..."}',
         response: '{"success":true,"obj":{"failed":0,"errors":[]}}',
       },

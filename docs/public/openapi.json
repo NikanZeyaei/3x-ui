@@ -17844,7 +17844,7 @@
         "tags": [
           "Clients"
         ],
-        "summary": "Apply the previewed bundle and reconcile memberships. Repeat the preview body with its token. The panel retries outstanding local changes every two minutes.",
+        "summary": "Save the previewed bundle. A deferred response means membership changes are queued for background reconciliation. Repeat the preview body with its token. The panel retries outstanding local changes every two minutes.",
         "operationId": "post_panel_api_clients_inboundBundles_apply",
         "requestBody": {
           "required": true,

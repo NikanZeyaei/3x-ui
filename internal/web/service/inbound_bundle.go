@@ -55,8 +55,9 @@ type BundlePreview struct {
 
 type BundleResult struct {
 	*ClientNodeApplyResponse
-	Failed int      `json:"failed"`
-	Errors []string `json:"errors"`
+	Deferred bool     `json:"deferred,omitempty"`
+	Failed   int      `json:"failed"`
+	Errors   []string `json:"errors"`
 }
 
 var bundleMu sync.Mutex
@@ -237,7 +238,7 @@ func planBundles(tx *gorm.DB, list *BundleList, edit *BundleChange) (*bundlePlan
 	return plan, nil
 }
 
-func ApplyInboundBundle(change BundleChange) (*BundleResult, error) {
+func ApplyInboundBundle(change BundleChange, committed func()) (*BundleResult, error) {
 	if !bundleMu.TryLock() {
 		return nil, errors.New("another bundle update is in progress, retry shortly")
 	}
@@ -269,6 +270,9 @@ func ApplyInboundBundle(change BundleChange) (*BundleResult, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if committed != nil {
+		committed()
 	}
 	return plan.apply(), nil
 }
@@ -407,4 +411,37 @@ func (b *bundleMutation) check(tx *gorm.DB, deltas []inboundClientDelta) error {
 		}
 	}
 	return nil
+}
+
+// An explicit attach is a manual grant, even when a bundle supplied the link
+// first. The detach transaction checks ownership again before removing a link.
+func (s *ClientService) retainManualLinks(records []*model.ClientRecord, targets []int, generation uint64) error {
+	if s.bundleWrite != nil || s.FromNodeSync || len(records) == 0 || len(targets) == 0 {
+		return nil
+	}
+	ids := make([]int, 0, len(records))
+	emails := make([]string, 0, len(records))
+	for _, r := range records {
+		ids = append(ids, r.Id)
+		emails = append(emails, r.Email)
+	}
+	return runSerializedTx(func(tx *gorm.DB) error {
+		if generation != database.ConnectionGeneration() {
+			return ErrDatabaseRestoring
+		}
+		var changed bool
+		for _, clients := range chunkInts(ids, sqlInChunk) {
+			for _, inbounds := range chunkInts(targets, sqlInChunk) {
+				res := tx.Model(&model.ClientInbound{}).Where("bundle_managed = ? AND client_id IN ? AND inbound_id IN ?", true, clients, inbounds).UpdateColumn("bundle_managed", false)
+				if res.Error != nil {
+					return res.Error
+				}
+				changed = changed || res.RowsAffected > 0
+			}
+		}
+		if changed {
+			return newClientAttachBindings(generation, records).check(tx, emails)
+		}
+		return nil
+	})
 }

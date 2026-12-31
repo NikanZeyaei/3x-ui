@@ -1,9 +1,13 @@
 package controller
 
 import (
-	"github.com/gin-gonic/gin"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"errors"
 	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
 func (a *GroupController) inboundBundles(c *gin.Context) {
@@ -29,9 +33,32 @@ func (a *GroupController) applyInboundBundle(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	result, err := service.ApplyInboundBundle(change)
-	jsonObj(c, result, err)
-	if err == nil {
-		notifyClientsChanged()
+	// Only acknowledge a deferred apply once the policy is durable. Small
+	// changes still return their exact per-node outcomes and validation errors.
+	committed := make(chan struct{})
+	done := make(chan struct{})
+	var result *service.BundleResult
+	err := errors.New("bundle application interrupted")
+	common.GoRecover("inbound-bundles", func() {
+		defer close(done)
+		result, err = service.ApplyInboundBundle(change, func() { close(committed) })
+		if err == nil {
+			notifyClientsChanged()
+		}
+	})
+	select {
+	case <-done:
+	case <-c.Request.Context().Done():
+		return
+	case <-committed:
+		select {
+		case <-done:
+		case <-c.Request.Context().Done():
+			return
+		case <-time.After(2 * time.Second):
+			jsonObj(c, &service.BundleResult{Deferred: true, Errors: []string{}}, nil)
+			return
+		}
 	}
+	jsonObj(c, result, err)
 }

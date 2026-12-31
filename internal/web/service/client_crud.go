@@ -2463,6 +2463,9 @@ func (s *ClientService) Attach(inboundSvc *InboundService, id int, inboundIds []
 
 func (s *ClientService) attachRecord(inboundSvc *InboundService, existing *model.ClientRecord, inboundIds []int, generation uint64) (bool, error) {
 	inboundIds = uniqueInts(inboundIds)
+	if err := s.retainManualLinks([]*model.ClientRecord{existing}, inboundIds, generation); err != nil {
+		return false, err
+	}
 	currentIds, err := s.GetInboundIdsForRecord(existing.Id)
 	if err != nil {
 		return false, err

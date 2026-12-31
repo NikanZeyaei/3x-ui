@@ -34,7 +34,7 @@ func saveBundle(t *testing.T, b model.InboundBundle, del bool, add, remove int) 
 		t.Fatalf("preview: %+v %v", preview, err)
 	}
 	change.Token = preview.Token
-	result, err := ApplyInboundBundle(change)
+	result, err := ApplyInboundBundle(change, nil)
 	if err != nil || result.Failed != 0 || len(result.Errors) != 0 {
 		t.Fatalf("apply: %+v %v", result, err)
 	}
@@ -117,7 +117,7 @@ func TestInboundBundlesRejectStalePreview(t *testing.T) {
 	if _, _, err := (&ClientService{}).BulkAttach(&InboundService{}, []string{"alex"}, []int{second}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = ApplyInboundBundle(change); !errors.Is(err, errBundleChanged) {
+	if _, err = ApplyInboundBundle(change, nil); !errors.Is(err, errBundleChanged) {
 		t.Fatalf("stale preview accepted: %v", err)
 	}
 	b.ClientIDs = []int{98765}
@@ -143,7 +143,7 @@ func TestInboundBundlesOfflineNodeDefersDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	change.Token = preview.Token
-	result, err := ApplyInboundBundle(change)
+	result, err := ApplyInboundBundle(change, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestInboundBundleRejectsChangedDestination(t *testing.T) {
 	if err := database.GetDB().Model(&model.Inbound{}).Where("id=?", second).Update("tag", "new-destination").Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err = ApplyInboundBundle(change); !errors.Is(err, errBundleChanged) {
+	if _, err = ApplyInboundBundle(change, nil); !errors.Is(err, errBundleChanged) {
 		t.Fatalf("changed destination accepted: %v", err)
 	}
 }
@@ -195,12 +195,58 @@ func TestInboundBundleOneBadClientDoesNotBlockChunk(t *testing.T) {
 		t.Fatal(err)
 	}
 	change.Token = preview.Token
-	result, err := ApplyInboundBundle(change)
+	result, err := ApplyInboundBundle(change, nil)
 	if err != nil || result.Failed != 1 {
 		t.Fatalf("result %+v err %v", result, err)
 	}
 	var links []model.ClientInbound
 	if err := database.GetDB().Where("inbound_id=? AND bundle_managed=?", second, true).Find(&links).Error; err != nil || len(links) != 1 || links[0].ClientId != b.ClientIDs[0] {
 		t.Fatal(links, err)
+	}
+}
+
+func TestInboundBundleManualGrantSurvivesDeletion(t *testing.T) {
+	for _, bulk := range []bool{false, true} {
+		b, second, _ := bundleFixtures(t)
+		b = saveBundle(t, b, false, 1, 0)
+		svc := &ClientService{}
+		var err error
+		if bulk {
+			_, _, err = svc.BulkAttach(&InboundService{}, []string{"alex"}, []int{second})
+		} else {
+			_, err = svc.Attach(&InboundService{}, b.ClientIDs[0], []int{second})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		saveBundle(t, b, true, 0, 0)
+		ids, err := svc.GetInboundIdsForRecord(b.ClientIDs[0])
+		if err != nil || !slices.Contains(ids, second) {
+			t.Fatal(ids, err)
+		}
+	}
+}
+
+func TestInboundBundleDeferredApply(t *testing.T) {
+	b, _, _ := bundleFixtures(t)
+	change := BundleChange{Bundle: b}
+	preview, err := PreviewInboundBundle(change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change.Token = preview.Token
+	var pending int
+	result, err := ApplyInboundBundle(change, func() {
+		list, err := ListInboundBundles()
+		if err != nil || len(list.Bundles) != 1 {
+			t.Fatal(list, err)
+		}
+		pending = list.Pending
+	})
+	if err != nil || result.Failed != 0 || pending != 1 {
+		t.Fatal(result, err, pending)
+	}
+	if ReconcileInboundBundles() {
+		t.Fatal("unexpected second change")
 	}
 }

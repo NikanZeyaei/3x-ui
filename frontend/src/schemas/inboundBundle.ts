@@ -47,6 +47,7 @@ export const BundlePreviewSchema = z.object({
 });
 export const BundleResultSchema = z.object({
   failed: z.number(),
+  deferred: z.boolean().optional(),
   errors: z.array(z.string()),
   nodePending: z.boolean().optional(),
 });
