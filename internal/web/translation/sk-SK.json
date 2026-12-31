@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "Zadajte podporovaný odkaz na zdieľanie.",
       "externalSubscriptionInvalid": "Zadajte URL odberu http(s).",
       "nextPlan": {
+        "backup": "Export klientov neobsahuje čakajúce plány. Uložte ich pomocou úplnej zálohy databázy.",
         "title": "Ďalší program",
         "cancelled": "Ďalší program bol zrušený",
         "activated": "Ďalší program bol aktivovaný",

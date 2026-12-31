@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "Insira um link de compartilhamento compatível.",
       "externalSubscriptionInvalid": "Insira uma URL de assinatura http(s).",
       "nextPlan": {
+        "backup": "A exportação de clientes não inclui planos na fila. Faça um backup completo do banco de dados para preservá-los.",
         "title": "Próximo plano",
         "cancelled": "Próximo plano cancelado",
         "activated": "Próximo plano ativado",

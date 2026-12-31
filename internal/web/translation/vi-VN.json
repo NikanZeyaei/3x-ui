@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "Nhập liên kết chia sẻ được hỗ trợ.",
       "externalSubscriptionInvalid": "Nhập URL đăng ký http(s).",
       "nextPlan": {
+        "backup": "Tệp xuất máy khách không chứa các gói đang chờ. Hãy sao lưu toàn bộ cơ sở dữ liệu để giữ lại các gói này.",
         "title": "Gói tiếp theo",
         "cancelled": "Đã hủy gói tiếp theo",
         "activated": "Đã kích hoạt gói tiếp theo",

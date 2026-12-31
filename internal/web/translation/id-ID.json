@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "Masukkan tautan berbagi yang didukung.",
       "externalSubscriptionInvalid": "Masukkan URL langganan http(s).",
       "nextPlan": {
+        "backup": "Ekspor klien tidak menyertakan paket dalam antrean. Gunakan cadangan basis data lengkap untuk menyimpannya.",
         "title": "Paket berikutnya",
         "cancelled": "Paket berikutnya dibatalkan",
         "activated": "Paket berikutnya diaktifkan",

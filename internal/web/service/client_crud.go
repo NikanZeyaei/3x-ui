@@ -1388,6 +1388,9 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 	if err != nil {
 		return false, err
 	}
+	if s.editRevision != "" && s.editRevision != existing.SnapshotRevision {
+		return false, common.NewError("client changed since this editor opened, refresh before saving")
+	}
 	// The rename rewrites the one shared client record, so every node holding
 	// this client goes stale — not just the ones an inboundIds filter applies.
 	attachedIds := append([]int(nil), inboundIds...)
@@ -1877,6 +1880,15 @@ func (s *ClientService) updateBatchedNonTunnel(
 		inboundsByID, idxByID, err := loadInboundsForClientWrite(tx, inboundIds)
 		if err != nil {
 			return err
+		}
+		if s.editRevision != "" {
+			var count int64
+			if err := tx.Model(&model.ClientRecord{}).Where("id=? AND snapshot_revision=?", id, s.editRevision).Count(&count).Error; err != nil {
+				return err
+			}
+			if count != 1 {
+				return common.NewError("client changed while saving, refresh before saving")
+			}
 		}
 		for _, ibId := range inboundIds {
 			ib := inboundsByID[ibId]

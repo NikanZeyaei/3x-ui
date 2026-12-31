@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "Enter a supported share link.",
       "externalSubscriptionInvalid": "Enter an http(s) subscription URL.",
       "nextPlan": {
+        "backup": "Client exports omit queued plans. Use a full database backup to preserve them.",
         "title": "Next plan",
         "cancelled": "Next plan cancelled",
         "activated": "Next plan activated",

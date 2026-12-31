@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "対応する共有リンクを入力してください。",
       "externalSubscriptionInvalid": "http(s)のサブスクリプションURLを入力してください。",
       "nextPlan": {
+        "backup": "クライアントのエクスポートには予約済みプランが含まれません。保存するにはデータベース全体をバックアップしてください。",
         "title": "次のプラン",
         "cancelled": "次のプランをキャンセルしました",
         "activated": "次のプランを有効にしました",

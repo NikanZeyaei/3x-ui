@@ -17,7 +17,9 @@ func (s *ClientService) UpdateByEmailJSON(inboundSvc *InboundService, email stri
 		return false, err
 	}
 	keys := clientPayloadKeys(body)
-	return s.UpdateByEmailClient(inboundSvc, email, req.Client, req.LimitHwid, keys.names, inboundFilter...)
+	editor := *s
+	editor.editRevision = req.EditRevision
+	return editor.UpdateByEmailClient(inboundSvc, email, req.Client, req.LimitHwid, keys.names, inboundFilter...)
 }
 
 // UpdateByEmailClient applies a pre-decoded partial client update using explicit present keys.

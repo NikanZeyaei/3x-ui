@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "請輸入支援的分享連結。",
       "externalSubscriptionInvalid": "請輸入 http(s) 訂閱網址。",
       "nextPlan": {
+        "backup": "匯出用戶端時不包含排隊中的方案。請完整備份資料庫以保留這些方案。",
         "title": "下一個方案",
         "cancelled": "已取消下一個方案",
         "activated": "已啟用下一個方案",

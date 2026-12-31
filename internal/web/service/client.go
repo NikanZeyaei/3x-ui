@@ -46,6 +46,7 @@ type ClientService struct {
 	// FromNodeSync marks a master push: the names were judged where the operator
 	// acted, and a node that refuses a stored one only falls out of sync.
 	FromNodeSync bool
+	editRevision string
 	// MasterGuid identifies the pushing master panel when FromNodeSync is true.
 	MasterGuid string
 	// SwitchesKnown stamps the switches by this panel's own admin that a push knows of. Nil is one that does not
@@ -76,6 +77,7 @@ type ClientCreatePayload struct {
 const sqlInChunk = 400
 
 type clientPayloadWithHwid struct {
+	EditRevision string `json:"editRevision"`
 	model.Client
 	LimitHwid int `json:"limitHwid"`
 }

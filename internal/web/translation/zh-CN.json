@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "请输入支持的分享链接。",
       "externalSubscriptionInvalid": "请输入 http(s) 订阅地址。",
       "nextPlan": {
+        "backup": "导出客户端时不包含排队中的套餐。请完整备份数据库以保留这些套餐。",
         "title": "下一套餐",
         "cancelled": "已取消下一套餐",
         "activated": "已激活下一套餐",

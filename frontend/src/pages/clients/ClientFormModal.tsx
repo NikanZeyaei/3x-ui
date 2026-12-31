@@ -827,6 +827,7 @@ export default function ClientFormModal({
     const originalBytes = (isEdit ? client : cloneOf)?.totalGB ?? null;
     const totalBytes = resolveTotalBytes(originalBytes, values.totalGB);
     const clientPayload: Record<string, unknown> = {
+      editRevision: isEdit ? client?.editRevision : undefined,
       email: values.email.trim(),
       subId: values.subId,
       id: values.uuid,

@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -277,5 +279,101 @@ func TestNextPlanNodeUsageAndPendingReset(t *testing.T) {
 	}
 	if err := db.First(&node, node.Id).Error; err != nil || !node.ConfigDirty {
 		t.Fatal("node not marked pending", err)
+	}
+}
+
+func TestNextPlanStaleEditor(t *testing.T) {
+	req := queueTestPlan(t, time.Now().Add(time.Hour).UnixMilli(), 1000)
+	svc := &InboundService{}
+	rec, err := svc.clientService.GetByID(req.ClientID)
+	if err != nil || rec.SnapshotRevision == "" {
+		t.Fatal("missing edit revision", err)
+	}
+	detail, err := svc.clientService.BuildClientPayloads(svc, []*model.ClientRecord{rec})
+	if err != nil || len(detail) != 1 {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(detail[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var form struct {
+		EditRevision string `json:"editRevision"`
+	}
+	if err := json.Unmarshal(payload, &form); err != nil || form.EditRevision == "" {
+		t.Fatal("missing revision", err)
+	}
+	body := []byte(`{"totalGB":1000,"reset":5,"editRevision":"` + form.EditRevision + `"}`)
+	req.Action = "activate"
+	if err := svc.ChangeNextPlan(req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.clientService.UpdateByEmailJSON(svc, req.Email, body); err == nil || !strings.Contains(err.Error(), "editor opened") {
+		t.Fatal("accepted stale save", err)
+	}
+	state, err := svc.clientService.NextPlan(req.Email)
+	if err != nil || state.Total != 2000 || state.Recurring || state.Plan != nil {
+		t.Fatal(state, err)
+	}
+}
+
+func TestNextPlanNodeReportedCutoff(t *testing.T) {
+	f := newRenewalFixture(t, initTrafficTestDB(t))
+	future := time.Now().Add(48 * time.Hour).UnixMilli()
+	for _, m := range []any{&xray.ClientTraffic{}, &model.ClientRecord{}} {
+		if err := f.db.Model(m).Where("email = ?", f.email).UpdateColumns(map[string]any{"expiry_time": future, "enable": true}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.db.Model(&model.Inbound{}).Where("1 = 1").Update("settings", f.settings(future, true)).Error; err != nil {
+		t.Fatal(err)
+	}
+	f.report(t, xray.ClientTraffic{Up: 1, ExpiryTime: future})
+	state, err := f.svc.clientService.NextPlan(f.email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.ChangeNextPlan(NextPlanRequest{Email: f.email, ClientID: state.ClientID, Action: "queue", NextPlanTerms: NextPlanTerms{Bytes: 1 << 40, Days: 7}}); err != nil {
+		t.Fatal(err)
+	}
+	f.cleanNodes(t)
+	f.reportCutOff(t, xray.ClientTraffic{Up: renewalQuota + 5, ExpiryTime: future})
+	f.maintain(t)
+	f.maintain(t)
+	state, err = f.svc.clientService.NextPlan(f.email)
+	if err != nil || !state.Enabled || state.Plan != nil || state.Total != 1<<40 || state.Used != 0 {
+		t.Fatal(state, err)
+	}
+}
+
+func TestNextPlanQueuedAfterCutoff(t *testing.T) {
+	req := queueTestPlan(t, time.Now().Add(time.Hour).UnixMilli(), 2000)
+	svc := &InboundService{}
+	req.Action = "cancel"
+	if err := svc.ChangeNextPlan(req); err != nil {
+		t.Fatal(err)
+	}
+	maintain := func() {
+		if _, _, _, _, err := svc.maintainTrafficLockedContext(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	maintain()
+	if readTraffic(t, database.GetDB(), req.Email).Enable {
+		t.Fatal("fixture still enabled")
+	}
+	req.Action = "queue"
+	req.ExpectedID = ""
+	if err := svc.ChangeNextPlan(req); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.GetDB().Model(&xray.ClientTraffic{}).Where("email=?", req.Email).UpdateColumn("expiry_time", time.Now().UnixMilli()-1000).Error; err != nil {
+		t.Fatal(err)
+	}
+	maintain()
+	maintain()
+	state, err := svc.clientService.NextPlan(req.Email)
+	if err != nil || !state.Enabled || state.Plan != nil || state.Total != 2000 || state.Recurring || state.Used != 0 {
+		t.Fatal(state, err)
 	}
 }

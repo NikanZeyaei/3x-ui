@@ -205,6 +205,12 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
                 · {expiry}
               </Typography.Text>
             </Flex>
+            <Typography.Text type="secondary">
+              {t(
+                'pages.clients.nextPlan.backup',
+                'Client exports omit queued plans. Use a full database backup to preserve them.',
+              )}
+            </Typography.Text>
             {!state.enabled && (
               <Alert
                 type="warning"

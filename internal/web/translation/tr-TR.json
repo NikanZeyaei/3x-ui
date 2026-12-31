@@ -1227,6 +1227,7 @@
       "externalLinkInvalid": "Desteklenen bir paylaşım bağlantısı girin.",
       "externalSubscriptionInvalid": "Bir http(s) abonelik URL’si girin.",
       "nextPlan": {
+        "backup": "İstemci dışa aktarımı sıradaki planları içermez. Bunları korumak için veritabanının tam yedeğini alın.",
         "title": "Sonraki paket",
         "cancelled": "Sonraki paket iptal edildi",
         "activated": "Sonraki paket etkinleştirildi",
