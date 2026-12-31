@@ -1258,6 +1258,17 @@
       "changes": "Değişiklikler"
     },
     "groups": {
+      "inboundBundles": {
+        "title": "Gelen bağlantı paketleri",
+        "new": "Yeni paket",
+        "help": "Gelen bağlantıları ve istemcileri seçin. Bir istemci birden çok pakete katılabilir. Etkin paketler eksik bağlantıları otomatik olarak geri yükler.",
+        "copyGroup": "Bir grubun mevcut üyelerini ekle",
+        "preview": "Değişiklikleri önizle",
+        "impact": "{affected} istemci · {attach} bağlantı eklenecek · {detach} kaldırılacak",
+        "preserve": "Elle atanan ve diğer paketlerden gelen bağlantılar korunur. Kota ve kullanım değişmez.",
+        "pending": "Tüm paketlerde bekleyen bağlantılar: {count}. İki dakikada bir yeniden denenir.",
+        "deferred": "Paket kaydedildi. Bazı değişiklikler eşitlenmeyi bekliyor."
+      },
       "name": "İsim",
       "clientCount": "Kullanıcılar",
       "totalGroups": "Toplam grup",

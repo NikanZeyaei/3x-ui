@@ -1258,6 +1258,17 @@
       "changes": "變更"
     },
     "groups": {
+      "inboundBundles": {
+        "title": "入站組合",
+        "new": "新增組合",
+        "help": "選擇入站和用戶端。每個用戶端可加入多個組合。啟用的組合會自動還原遺失的關聯。",
+        "copyGroup": "加入群組目前的成員",
+        "preview": "預覽變更",
+        "impact": "影響 {affected} 個用戶端 · 新增 {attach} 個關聯 · 移除 {detach} 個關聯",
+        "preserve": "保留手動指派和其他組合提供的關聯。流量配額和用量不變。",
+        "pending": "所有組合待處理的關聯數為 {count}。每兩分鐘重試一次。",
+        "deferred": "組合已儲存，部分變更正在等待同步。"
+      },
       "name": "名稱",
       "clientCount": "客戶端",
       "totalGroups": "群組總數",

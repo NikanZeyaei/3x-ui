@@ -17736,6 +17736,172 @@
         }
       }
     },
+    "/panel/api/clients/inboundBundles": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "List inbound bundles, client and inbound picker options, and pending local memberships.",
+        "operationId": "get_panel_api_clients_inboundBundles",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "bundles": [],
+                    "clients": [],
+                    "inbounds": [],
+                    "pending": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/inboundBundles/preview": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Preview the union of enabled bundles and manual assignments. Include the current bundle ID and revision for an edit or deletion.",
+        "operationId": "post_panel_api_clients_inboundBundles_preview",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "bundle": {
+                  "id": 0,
+                  "name": "Travel",
+                  "inboundIds": [
+                    3,
+                    4
+                  ],
+                  "clientIds": [
+                    7
+                  ],
+                  "paused": false
+                },
+                "delete": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "attach": 1,
+                    "detach": 0,
+                    "affected": 1,
+                    "token": "..."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/inboundBundles/apply": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Apply the previewed bundle and reconcile memberships. Repeat the preview body with its token. The panel retries outstanding local changes every two minutes.",
+        "operationId": "post_panel_api_clients_inboundBundles_apply",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "bundle": {
+                  "id": 0,
+                  "name": "Travel",
+                  "inboundIds": [
+                    3,
+                    4
+                  ],
+                  "clientIds": [
+                    7
+                  ],
+                  "paused": false
+                },
+                "delete": false,
+                "token": "..."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "failed": 0,
+                    "errors": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/clients/groups/create": {
       "post": {
         "tags": [

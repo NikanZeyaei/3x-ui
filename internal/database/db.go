@@ -94,6 +94,7 @@ func allModels() []any {
 		&model.ClientExternalLink{},
 		&model.ClientGroup{},
 		&model.HostGroupClientGroup{},
+		&model.InboundBundle{},
 		&model.InboundFallback{},
 		&model.Host{},
 		&model.HostTombstone{},

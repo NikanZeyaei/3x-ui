@@ -2585,6 +2585,29 @@ export const sections: readonly Section[] = [
         response: '{\n  "success": true,\n  "obj": ["alice", "bob", "carol"]\n}',
       },
       {
+        method: 'GET',
+        path: '/panel/api/clients/inboundBundles',
+        summary:
+          'List inbound bundles, client and inbound picker options, and pending local memberships.',
+        response: '{"success":true,"obj":{"bundles":[],"clients":[],"inbounds":[],"pending":0}}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/inboundBundles/preview',
+        summary:
+          'Preview the union of enabled bundles and manual assignments. Include the current bundle ID and revision for an edit or deletion.',
+        body: '{"bundle":{"id":0,"name":"Travel","inboundIds":[3,4],"clientIds":[7],"paused":false},"delete":false}',
+        response: '{"success":true,"obj":{"attach":1,"detach":0,"affected":1,"token":"..."}}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/inboundBundles/apply',
+        summary:
+          'Apply the previewed bundle and reconcile memberships. Repeat the preview body with its token. The panel retries outstanding local changes every two minutes.',
+        body: '{"bundle":{"id":0,"name":"Travel","inboundIds":[3,4],"clientIds":[7],"paused":false},"delete":false,"token":"..."}',
+        response: '{"success":true,"obj":{"failed":0,"errors":[]}}',
+      },
+      {
         method: 'POST',
         path: '/panel/api/clients/groups/create',
         summary:

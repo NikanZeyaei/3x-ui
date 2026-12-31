@@ -1329,9 +1329,11 @@ func (r *ClientRecord) UnmarshalJSON(data []byte) error {
 }
 
 type ClientInbound struct {
-	ClientId     int    `json:"clientId" gorm:"primaryKey;column:client_id;index"`
-	InboundId    int    `json:"inboundId" gorm:"primaryKey;column:inbound_id;index"`
-	FlowOverride string `json:"flowOverride" gorm:"column:flow_override"`
+	// False for every preexisting or manually attached membership.
+	BundleManaged bool   `json:"-" gorm:"not null;default:false;index"`
+	ClientId      int    `json:"clientId" gorm:"primaryKey;column:client_id;index"`
+	InboundId     int    `json:"inboundId" gorm:"primaryKey;column:inbound_id;index"`
+	FlowOverride  string `json:"flowOverride" gorm:"column:flow_override"`
 	// Password is the one this inbound serves the client with: a Shadowsocks 2022 key fits one cipher
 	// only. The client's record keeps the one that new inbounds are offered.
 	Password  string `json:"-" gorm:"not null;default:''"`

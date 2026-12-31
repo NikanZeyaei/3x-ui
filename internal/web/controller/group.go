@@ -28,6 +28,9 @@ func NewGroupController(g *gin.RouterGroup) *GroupController {
 }
 
 func (a *GroupController) initRouter(g *gin.RouterGroup) {
+	g.GET("/inboundBundles", a.inboundBundles)
+	g.POST("/inboundBundles/preview", a.previewInboundBundle)
+	g.POST("/inboundBundles/apply", a.applyInboundBundle)
 	g.GET("/groups", a.list)
 	g.GET("/groups/clientPage", a.clientPage)
 	g.GET("/groups/subLinks/export", a.exportSubLinks)
