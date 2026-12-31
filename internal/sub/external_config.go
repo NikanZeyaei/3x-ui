@@ -103,6 +103,11 @@ func expandEntry(e externalLinkEntry) []expandedLink {
 
 func expandEntryContext(ctx context.Context, e externalLinkEntry) []expandedLink {
 	if e.Kind == model.ExternalLinkKindSubscription {
+		if d := traceFrom(ctx); d != nil {
+			d.RemoteSkipped++
+			d.EntriesUnknown = true
+			return nil
+		}
 		res := fetchSubscriptionLinksContext(ctx, e.Value)
 		out := make([]expandedLink, 0, len(res.links))
 		for _, l := range res.links {

@@ -47,9 +47,11 @@ func (s *SubJsonService) budgetedConfig(subReq *SubService, inbound *model.Inbou
 	configs := s.getConfig(subReq, inbound, client, host)
 	for i, config := range configs {
 		if !subReq.rendered.take(len(config)) {
+			traceFrom(subReq.ctx).generated(inbound.Id, i)
 			return configs[:i]
 		}
 	}
+	traceFrom(subReq.ctx).generated(inbound.Id, len(configs))
 	return configs
 }
 
@@ -63,8 +65,10 @@ func (s *SubClashService) budgetedProxies(subReq *SubService, inbound *model.Inb
 	for i, proxy := range proxies {
 		text, _ := json.Marshal(proxy)
 		if !subReq.rendered.take(len(text)) {
+			traceFrom(subReq.ctx).generated(inbound.Id, i)
 			return proxies[:i]
 		}
 	}
+	traceFrom(subReq.ctx).generated(inbound.Id, len(proxies))
 	return proxies
 }

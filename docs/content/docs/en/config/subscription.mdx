@@ -86,6 +86,41 @@ URLs and preview both bodies here:
 
 <SubscriptionBuilder />
 
+## Subscription diagnostics
+
+Open **Clients**, select a client and choose **Subscription diagnostics**.
+The tool covers every client sharing the subscription ID. It is available
+to panel administrators while the subscription server is running.
+
+### Test an app
+
+Choose an application or enter the User-Agent it sends, then select **Run
+preview**. The panel simulates a configuration request to the standard URL.
+It shows which app detection rule matched, the output format, the final entry
+count and the result for each attached inbound. An offline node can still
+produce a configuration. A server warning describes the last known status
+and does not test connectivity.
+
+The preview assumes an eligible device. It displays slot usage without
+registering a device, updating the last refresh time or triggering sharing
+alerts. Remote subscriptions and remote routing files are skipped. The
+preview excludes credentials and cannot verify that a particular app
+version will import the result. If an account status message replaces all
+configurations, the table shows what the renderer produced before replacement.
+
+### Record refreshes
+
+Choose **Record for 24 hours** to keep the latest 20 successful configuration
+GETs in memory for the shared subscription. Up to 128 subscriptions can be
+recorded at once. Select the refresh icon to see the latest entries. The
+history includes the time, returned format, and a recognized app and numeric
+version when available. An app can misreport its identity. The history
+stores no raw User-Agent, subscription link, IP address or device ID.
+
+**Clear** removes existing rows and keeps recording. **Stop & erase**
+removes the rows and stops recording. Recording also ends when the 24 hours
+elapse or the subscription server restarts. It is off by default.
+
 ## Replacing nodes after an HWID rejection
 
 In **Panel settings → Subscription**, enable **Replace configs when HWID is

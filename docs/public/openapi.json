@@ -18797,6 +18797,51 @@
         }
       }
     },
+    "/panel/api/clients/subscription/diagnostics": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Inspect subscription history or simulate a standard URL request. The id is a client record ID. Actions are history, enable, clear, disable, and preview. Preview requires userAgent and returns only counts, app matching rules, device policy, and inbound decisions. Recording applies to the shared subscription for 24 hours or until restart and keeps the most recent 20 successful body requests in memory. Disable removes all records immediately.",
+        "operationId": "post_panel_api_clients_subscription_diagnostics",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "id": 1,
+                "action": "preview",
+                "userAgent": "Mihomo/1.19.0"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/clients/happLink/{id}": {
       "post": {
         "tags": [

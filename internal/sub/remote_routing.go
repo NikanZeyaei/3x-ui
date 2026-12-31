@@ -134,6 +134,12 @@ func resolveClashRoutingSourceContext(ctx context.Context, raw string) (string, 
 	if err := ctx.Err(); err != nil {
 		return "", nil, false, err
 	}
+	if d := traceFrom(ctx); d != nil {
+		if _, remote, _ := common.ParseRemoteRoutingURL(raw); remote {
+			d.RemoteSkipped++
+			return "", nil, true, nil
+		}
+	}
 	content, clash, remote, err := resolveClashRoutingSource(raw)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return "", nil, false, ctxErr

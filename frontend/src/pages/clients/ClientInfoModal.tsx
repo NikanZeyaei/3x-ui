@@ -1,3 +1,4 @@
+import SubscriptionDiagnostics from './SubscriptionDiagnostics';
 import ClientWireguardDevices from './ClientWireguardDevices';
 import { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -375,6 +376,9 @@ export default function ClientInfoModal({
                 )}
                 {client.group && <Tag color="geekblue">{client.group}</Tag>}
               </div>
+              {open && showSubscription && client.id && (
+                <SubscriptionDiagnostics key={client.id} id={client.id} inbounds={inboundsById} />
+              )}
               {client.comment && <div className="client-info-comment">{client.comment}</div>}
               <span className="hint last-seen">
                 <span className="last-seen-item">
