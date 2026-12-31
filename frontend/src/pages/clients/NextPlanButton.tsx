@@ -100,7 +100,7 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
     setBusy(true);
     setError('');
     try {
-      const result = await HttpUtil.post(
+      const result = await HttpUtil.post<{ nodePending?: boolean }>(
         endpoint,
         {
           email,
@@ -115,6 +115,8 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
       );
       if (!result?.success) {
         setError(result?.msg || 'Unable to update next plan');
+        setEditing(false);
+        await query.refetch();
         return;
       }
       void cache.invalidateQueries({ queryKey: keys.clients.root() });
@@ -125,6 +127,7 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
             ? t('pages.clients.nextPlan.activated', 'Next plan activated')
             : t('pages.clients.nextPlan.queued', 'Next plan queued'),
       );
+      if (result.obj?.nodePending) getMessage().warning(t('pages.nodes.configSyncPending'));
       if (action === 'activate') onActivated();
       else {
         setEditing(false);
@@ -150,7 +153,8 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
     days <= 36500 &&
     !!volume &&
     volume > 0 &&
-    volume <= 8000000;
+    Number.isSafeInteger(Math.round(volume * GiB)) &&
+    Math.round(volume * GiB) > 0;
   return (
     <Modal
       open
@@ -219,7 +223,13 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
                     {t('pages.clients.nextPlan.wait', 'Queued allowance')}
                   </Typography.Text>
                   <Typography.Title level={4} style={{ margin: 0 }}>
-                    {size(plan.bytes)} · {plan.days} {t('pages.clients.nextPlan.days', 'days')}
+                    {plan.bytes ? (
+                      <>
+                        {size(plan.bytes)} · {plan.days} {t('pages.clients.nextPlan.days', 'days')}
+                      </>
+                    ) : (
+                      t('somethingWentWrong')
+                    )}
                   </Typography.Title>
                   <Typography.Text>
                     {plan.firstUse
@@ -244,9 +254,8 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
                         id="next-plan-volume"
                         style={{ width: '100%' }}
                         value={volume}
-                        min={0.01}
-                        max={8000000}
-                        precision={2}
+                        min={1 / GiB}
+                        max={Number.MAX_SAFE_INTEGER / GiB}
                         onChange={setVolume}
                       />
                     </Flex>
@@ -332,7 +341,7 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
                     </Button>
                   </Popconfirm>
                   <Button
-                    disabled={busy}
+                    disabled={busy || !plan.bytes}
                     onClick={() => {
                       setDays(plan.days);
                       setVolume(plan.bytes / GiB);
@@ -355,7 +364,7 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
                     )}
                     onConfirm={() => submit('activate')}
                   >
-                    <Button type="primary" disabled={!state.enabled || busy}>
+                    <Button type="primary" disabled={!state.enabled || busy || !plan.bytes}>
                       {t('pages.clients.nextPlan.activate', 'Activate now')}
                     </Button>
                   </Popconfirm>

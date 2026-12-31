@@ -174,6 +174,10 @@ func TestNextPlanPausedAndProtected(t *testing.T) {
 func TestNextPlanBrokenBindingRollsBack(t *testing.T) {
 	req := queueTestPlan(t, time.Now().Add(time.Hour).UnixMilli(), 1000)
 	db := database.GetDB()
+	var original model.Inbound
+	if err := db.Where("port=?", 34568).First(&original).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Model(&model.Inbound{}).Where("port = ?", 34568).UpdateColumn("settings", `{"clients":[]}`).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -182,8 +186,22 @@ func TestNextPlanBrokenBindingRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	state, err := svc.clientService.NextPlan(req.Email)
-	if err != nil || state.Plan == nil || state.Total != 1000 || state.Used != 1000 || state.Enabled {
-		t.Fatalf("failed plan leaked through or blocked cutoff: %+v %v", state, err)
+	if err != nil || state.Plan == nil || state.Total != 1000 || state.Used != 1000 || !state.Enabled {
+		t.Fatalf("failed plan leaked through or blocked retry: %+v %v", state, err)
+	}
+	var traffic xray.ClientTraffic
+	if err := db.Where("email=?", req.Email).First(&traffic).Error; err != nil || traffic.Enable {
+		t.Fatal("cutoff not enforced", err)
+	}
+	if err := db.Model(&model.Inbound{}).Where("port=?", 34568).UpdateColumn("settings", original.Settings).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, err := svc.maintainTrafficLockedContext(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	state, err = svc.clientService.NextPlan(req.Email)
+	if err != nil || state.Plan != nil || state.Total != 2000 || !state.Enabled {
+		t.Fatal("did not recover", state, err)
 	}
 }
 
@@ -203,5 +221,61 @@ func TestNextPlanMissingTraffic(t *testing.T) {
 	req.Action = "cancel"
 	if err := svc.ChangeNextPlan(req); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestNextPlanRecoverInvalidSnapshot(t *testing.T) {
+	req := queueTestPlan(t, time.Now().Add(time.Hour).UnixMilli(), 100)
+	db := database.GetDB()
+	if err := db.Table("clients").Where("id=?", req.ClientID).UpdateColumn("next_plan", "invalid").Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := &InboundService{}
+	state, err := svc.clientService.NextPlan(req.Email)
+	if err != nil || state.Plan == nil || state.Plan.valid() {
+		t.Fatal(state, err)
+	}
+	req.Action = "cancel"
+	if err := svc.ChangeNextPlan(req); err == nil {
+		t.Fatal("stale cancel cleared a different plan")
+	}
+	req.ExpectedID = state.Plan.ID
+	if err := svc.ChangeNextPlan(req); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNextPlanNodeUsageAndPendingReset(t *testing.T) {
+	req := queueTestPlan(t, time.Now().Add(time.Hour).UnixMilli(), 100)
+	db := database.GetDB()
+	node := model.Node{Name: "remote", Address: "127.0.0.1", Port: 2096, Enable: true, Status: "offline"}
+	if err := db.Create(&node).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&model.Inbound{}).Where("port=?", 34568).UpdateColumn("node_id", node.Id).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.NodeClientTraffic{Email: req.Email, NodeId: node.Id, Down: 600}).Error; err != nil {
+		t.Fatal(err)
+	}
+	req.Action = "activate"
+	svc := &InboundService{}
+	var status ClientNodeApplyResponse
+	if err := svc.ChangeNextPlanWithStatus(req, &status); err != nil {
+		t.Fatal(err)
+	}
+	if !status.NodePending {
+		t.Fatal("missing pending node status")
+	}
+	state, err := svc.clientService.NextPlan(req.Email)
+	if err != nil || state.Total != 2400 || state.Used != 0 || state.Plan != nil {
+		t.Fatal(state, err)
+	}
+	var count int64
+	if err := db.Model(&model.NodePendingReset{}).Where("email=? AND node_id=?", req.Email, node.Id).Count(&count).Error; err != nil || count != 1 {
+		t.Fatal(count, err)
+	}
+	if err := db.First(&node, node.Id).Error; err != nil || !node.ConfigDirty {
+		t.Fatal("node not marked pending", err)
 	}
 }

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -77,16 +78,22 @@ func decodeNextPlan(raw *string) (*NextPlan, error) {
 	return &p, nil
 }
 
+// Use the stored value as a revision so recovery cannot clear a replacement.
+func readablePlan(raw *string) *NextPlan {
+	p, err := decodeNextPlan(raw)
+	if err != nil {
+		return &NextPlan{ID: fmt.Sprintf("invalid-%x", sha256.Sum256([]byte(*raw)))}
+	}
+	return p
+}
+
 func (s *ClientService) NextPlan(email string) (*NextPlanState, error) {
 	db := database.GetDB()
 	var client model.ClientRecord
 	if err := db.Select("id, next_plan, enable, total_gb, expiry_time").Where("email = ?", email).Take(&client).Error; err != nil {
 		return nil, err
 	}
-	plan, err := decodeNextPlan(client.NextPlan)
-	if err != nil {
-		return nil, err
-	}
+	plan := readablePlan(client.NextPlan)
 	var rows []xray.ClientTraffic
 	if err := db.Where("email = ?", email).Find(&rows).Error; err != nil {
 		return nil, err
@@ -106,12 +113,24 @@ func (s *ClientService) NextPlan(email string) (*NextPlanState, error) {
 		return nil, err
 	}
 	row := rows[0]
-	return &NextPlanState{ClientID: client.Id, Plan: plan, Enabled: client.Enable && row.Enable && !row.SwitchedOff,
+	eligible := client.Enable && row.Enable
+	if !row.Enable && !client.Enable && !row.SwitchedOff {
+		restored, err := lifecycleDisabledEmails(db, rows)
+		if err != nil {
+			return nil, err
+		}
+		_, eligible = restored[email]
+	}
+	return &NextPlanState{ClientID: client.Id, Plan: plan, Enabled: eligible && !row.SwitchedOff,
 		Used: clampedTrafficAdd(row.Up, row.Down), Total: row.Total, Expiry: row.ExpiryTime,
 		Recurring: row.Reset > 0 || row.ResetWeekday > 0 || row.ResetDay > 0}, nil
 }
 
 func (s *InboundService) ChangeNextPlan(input NextPlanRequest) error {
+	return s.ChangeNextPlanWithStatus(input, nil)
+}
+
+func (s *InboundService) ChangeNextPlanWithStatus(input NextPlanRequest, status *ClientNodeApplyResponse) error {
 	if input.Email == "" || input.ClientID <= 0 {
 		return errors.New("client identity required")
 	}
@@ -121,9 +140,9 @@ func (s *InboundService) ChangeNextPlan(input NextPlanRequest) error {
 		if err := tx.Select("id,next_plan").Where("id = ? AND email = ?", input.ClientID, input.Email).Take(&client).Error; err != nil {
 			return err
 		}
-		old, err := decodeNextPlan(client.NextPlan)
-		if err != nil {
-			return err
+		old := readablePlan(client.NextPlan)
+		if old != nil && !old.valid() && input.Action != "cancel" {
+			return errors.New("remove the invalid plan first")
 		}
 		if (old == nil && input.ExpectedID != "") || (old != nil && old.ID != input.ExpectedID) {
 			return errors.New("next plan changed, reopen it and try again")
@@ -168,7 +187,14 @@ func (s *InboundService) ChangeNextPlan(input NextPlanRequest) error {
 		return logClientChangesTx(tx, []model.ClientChangeLog{{Email: input.Email, Field: "Next plan", OldValue: old.description(), NewValue: replacement.description(), Source: clientChangeSourcePanel}})
 	})
 	if err == nil && len(batch.renewedEmails) > 0 {
+		if status != nil {
+			status.NodePending = len(batch.nodeIDs) > 0
+		}
+		if s.applyTrafficMutationBatch(batch) {
+			(&XrayService{}).SetToNeedRestart()
+		}
 		s.resetMtprotoClientQuotas(batch.renewedEmails)
+		InvalidateSubData()
 	}
 	return err
 }
@@ -178,13 +204,14 @@ func (s *InboundService) ChangeNextPlan(input NextPlanRequest) error {
 // The absence of a pending plan makes subsequent ticks and retries harmless.
 // forceEmail bypasses only the time/usage test, never an operator disable.
 func activateNextPlansTx(tx *gorm.DB, batch *trafficMutationBatch, forceEmail string) error {
-	query := tx.Table("clients c").Select("c.email, c.next_plan").
-		Where("c.next_plan IS NOT NULL AND c.enable = ?", true).
+	query := tx.Table("clients c").Select("c.email, c.next_plan, c.enable").
+		Where("c.next_plan IS NOT NULL").
 		Where("EXISTS (SELECT 1 FROM client_inbounds ci WHERE ci.client_id = c.id)")
 	if forceEmail != "" {
 		query = query.Where("c.email = ?", forceEmail)
 	}
 	type candidate struct {
+		Enable   bool
 		Email    string
 		NextPlan *string
 	}
@@ -201,6 +228,7 @@ func activateNextPlansTx(tx *gorm.DB, batch *trafficMutationBatch, forceEmail st
 	}
 	emails := make([]string, 0, len(candidates))
 	plans := make(map[string]*NextPlan, len(candidates))
+	enabled := make(map[string]bool, len(candidates))
 	for _, c := range candidates {
 		p, err := decodeNextPlan(c.NextPlan)
 		if err != nil {
@@ -211,19 +239,33 @@ func activateNextPlansTx(tx *gorm.DB, batch *trafficMutationBatch, forceEmail st
 			continue
 		}
 		plans[c.Email] = p
+		enabled[c.Email] = c.Enable
 		emails = append(emails, c.Email)
 	}
 	var due []xray.ClientTraffic
 	now := tx.NowFunc().UnixMilli()
 	for _, chunk := range chunkStrings(emails, sqlInChunk) {
 		var rows []xray.ClientTraffic
-		if err := tx.Where("email IN ? AND enable = ? AND switched_off = ?", chunk, true, false).Find(&rows).Error; err != nil {
+		if err := tx.Where("email IN ? AND switched_off = ?", chunk, false).Find(&rows).Error; err != nil {
 			return err
 		}
 		if _, err := depletedByAnyServer(tx, rows); err != nil {
 			return err
 		}
+		var paused []xray.ClientTraffic
+		for _, r := range rows {
+			if !r.Enable && !enabled[r.Email] {
+				paused = append(paused, r)
+			}
+		}
+		restored, err := lifecycleDisabledEmails(tx, paused)
+		if err != nil {
+			return err
+		}
 		for _, row := range rows {
+			if _, ok := restored[row.Email]; !ok && (!row.Enable || !enabled[row.Email]) {
+				continue
+			}
 			if forceEmail != "" || row.ExpiryTime > 0 && row.ExpiryTime <= now || row.Total > 0 && clampedTrafficAdd(row.Up, row.Down) >= row.Total {
 				due = append(due, row)
 			}
@@ -254,6 +296,7 @@ func activateNextPlansTx(tx *gorm.DB, batch *trafficMutationBatch, forceEmail st
 			for id := range pending.nodeIDs {
 				batch.addNode(id)
 			}
+			batch.localPlans = append(batch.localPlans, pending.localPlans...)
 			batch.renewedEmails = append(batch.renewedEmails, pending.renewedEmails...)
 			return nil
 		}
@@ -303,13 +346,13 @@ func applyNextPlansTx(tx *gorm.DB, batch *trafficMutationBatch, due []xray.Clien
 	for _, email := range emails {
 		r := updates[email]
 		if err := tx.Table("clients").Where("email = ?", email).Updates(map[string]any{
-			"next_plan": nil, "expiry_time": r.ExpiryTime, "total_gb": r.Total, "updated_at": now,
+			"enable": true, "next_plan": nil, "expiry_time": r.ExpiryTime, "total_gb": r.Total, "updated_at": now,
 			"reset": 0, "reset_day": 0, "reset_weekday": 0, "reset_max": 0,
 		}).Error; err != nil {
 			return err
 		}
 		if err := tx.Model(&xray.ClientTraffic{}).Where("email = ?", email).Updates(map[string]any{
-			"expiry_time": r.ExpiryTime, "total": r.Total, "up": 0, "down": 0, "counter_epoch": gorm.Expr("counter_epoch + 1"),
+			"expiry_time": r.ExpiryTime, "total": r.Total, "enable": true, "up": 0, "down": 0, "counter_epoch": gorm.Expr("counter_epoch + 1"),
 			"reset": 0, "reset_day": 0, "reset_weekday": 0, "reset_max": 0, "reset_count": 0,
 		}).Error; err != nil {
 			return err
@@ -356,8 +399,13 @@ func writeNextPlanBindings(tx *gorm.DB, batch *trafficMutationBatch, emails []st
 		}
 		for _, ib := range inbounds {
 			members := byInbound[ib.Id]
+			restore := map[string]struct{}{}
 			patch, err := patchSettingsClientsByEmail(ib.Id, ib.Settings, members, func(email string, fields map[string]json.RawMessage) (bool, error) {
 				r := updates[email]
+				if !r.Enable {
+					restore[email] = struct{}{}
+					fields["enable"] = json.RawMessage("true")
+				}
 				fields["totalGB"] = json.RawMessage(strconv.FormatInt(r.Total, 10))
 				fields["expiryTime"] = json.RawMessage(strconv.FormatInt(r.ExpiryTime, 10))
 				fields["updated_at"] = json.RawMessage(strconv.FormatInt(now, 10))
@@ -375,6 +423,9 @@ func writeNextPlanBindings(tx *gorm.DB, batch *trafficMutationBatch, emails []st
 			writes = append(writes, inboundSettingsUpdate{inboundId: ib.Id, newSettings: patch.settings})
 			if ib.NodeID != nil {
 				batch.addNode(*ib.NodeID)
+			} else if len(restore) > 0 && ib.Enable {
+				ib.Settings = patch.settings
+				batch.addLocalUsers(&ib, restore)
 			}
 		}
 	}
