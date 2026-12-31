@@ -2206,7 +2206,7 @@ export const sections: readonly Section[] = [
         path: '/panel/api/clients/bulkReview',
         summary: 'Preview a bulk edit. Repeat with token and until to apply within five minutes.',
         description:
-          'Use emails or a group and scopeToken. Patch fields are total or addBytes, expiry (Unix milliseconds) or addDays, devices, group and renewal (fixed days replacing any calendar schedule). Omit to keep, set zero or empty group to clear. Skips unsafe reductions and reports each outcome. Maximum 2000 clients.',
+          'Use emails or a group and scopeToken. Patch fields are total or addBytes, expiry (Unix milliseconds) or addDays, devices, group and renewal (fixed days replacing any calendar schedule). Omit to keep, set zero or empty group to clear. One incompatible field skips that client. A new renewal interval clears the previous renewal cap. Maximum 2000 clients. If pending is true, repeat the identical confirmation to retrieve per-client results. The panel keeps the last 32 jobs in memory for up to 15 minutes.',
         body: '{"emails":["demo"],"patch":{"total":53687091200,"addDays":7}}',
       },
       {

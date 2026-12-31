@@ -40,6 +40,7 @@ const schema = z.object({
       after: values,
       status: z.string(),
       reason: z.string().optional(),
+      queuedPlan: z.boolean().optional(),
     }),
   ),
 });
@@ -93,13 +94,23 @@ export default function BulkReview({
     onBusy?.(true);
     setError(false);
     try {
-      const result = await HttpUtil.post(
-        '/panel/api/clients/bulkReview',
-        { ...target, patch, token: preview?.token, until: preview?.until },
-        { headers: { 'Content-Type': 'application/json' } },
-      );
+      const send = () =>
+        HttpUtil.post(
+          '/panel/api/clients/bulkReview',
+          { ...target, patch, token: preview?.token, until: preview?.until },
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      let result = await send();
+      while (
+        preview &&
+        result.success &&
+        z.object({ pending: z.literal(true) }).safeParse(result.obj).success
+      ) {
+        result = await send();
+      }
       if (!result.success) {
-        setPreview(undefined);
+        // Keep the signed confirmation available after a dropped response.
+        // Reusing it retrieves the same job instead of applying an additive edit twice.
         setError(true);
         return;
       }
@@ -111,7 +122,6 @@ export default function BulkReview({
       setPreview(data);
     } catch {
       setError(true);
-      setPreview(undefined);
     } finally {
       setBusy(false);
       onBusy?.(false);
@@ -275,7 +285,16 @@ export default function BulkReview({
               { title: t('pages.clients.email'), dataIndex: 'email', width: 140, ellipsis: true },
               {
                 title: label('changes'),
-                render: (_, r) => diff(r).map((x) => <div key={x}>{x}</div>),
+                render: (_, r) => (
+                  <>
+                    {diff(r).map((x) => (
+                      <div key={x}>{x}</div>
+                    ))}
+                    {r.queuedPlan && (
+                      <Typography.Text type="warning">{label('queuedPlan')}</Typography.Text>
+                    )}
+                  </>
+                ),
               },
               {
                 title: t('status'),

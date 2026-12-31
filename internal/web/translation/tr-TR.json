@@ -8,10 +8,11 @@
   "save": "Kaydet",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "Sıradaki plan etkinleştiğinde yenilemenin yerini alır. Her iki sınırı kaldırmak otomatik etkinleştirmeyi engeller.",
       "tab": "Düzenlemeleri incele",
       "preview": "Değişiklikleri önizle",
       "apply": "Değişiklikleri uygula",
-      "hint": "Yalnızca güvenli değişiklikler uygulanır. Tarihler yerel saatinize göredir. Düzenlenmeyen alanların mevcut değerleri korunur.",
+      "hint": "Yalnızca güvenli değişiklikler uygulanır. Tarihler yerel saatinize göredir. Düzenlenmeyen alanların mevcut değerleri korunur. Bir alan uyumsuzsa o istemcinin tüm değişiklikleri atlanır.",
       "total": "Trafik sınırı",
       "expiry": "Bitiş tarihi",
       "devices": "Cihaz sınırı",

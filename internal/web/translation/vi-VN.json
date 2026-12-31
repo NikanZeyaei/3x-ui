@@ -8,10 +8,11 @@
   "save": "Lưu",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "Gói đang chờ sẽ thay thế gia hạn khi được kích hoạt. Xóa cả hai giới hạn sẽ ngăn kích hoạt tự động.",
       "tab": "Xem lại chỉnh sửa",
       "preview": "Xem trước thay đổi",
       "apply": "Áp dụng thay đổi",
-      "hint": "Chỉ áp dụng các thay đổi an toàn. Ngày giờ theo giờ địa phương của bạn. Các trường chưa chỉnh sửa giữ nguyên giá trị hiện tại.",
+      "hint": "Chỉ áp dụng các thay đổi an toàn. Ngày giờ theo giờ địa phương của bạn. Các trường chưa chỉnh sửa giữ nguyên giá trị hiện tại. Nếu có trường không tương thích, mọi thay đổi cho máy khách đó sẽ bị bỏ qua.",
       "total": "Giới hạn lưu lượng",
       "expiry": "Ngày hết hạn",
       "devices": "Giới hạn thiết bị",

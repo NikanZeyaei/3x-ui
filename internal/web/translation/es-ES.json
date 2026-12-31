@@ -8,10 +8,11 @@
   "save": "Guardar",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "El plan en espera sustituye la renovación al activarse. Si eliminas ambos límites, no se activará automáticamente.",
       "tab": "Revisar ediciones",
       "preview": "Vista previa de cambios",
       "apply": "Aplicar cambios",
-      "hint": "Solo se aplican cambios seguros. Las fechas usan tu hora local. Los campos sin editar conservan sus valores actuales.",
+      "hint": "Solo se aplican cambios seguros. Las fechas usan tu hora local. Los campos sin editar conservan sus valores actuales. Si algún campo es incompatible, se omiten todos los cambios de ese cliente.",
       "total": "Límite de tráfico",
       "expiry": "Vencimiento",
       "devices": "Límite de dispositivos",

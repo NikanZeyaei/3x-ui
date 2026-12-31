@@ -41,11 +41,12 @@ type BulkReviewValues struct {
 	Weekday  int    `json:"weekday"`
 }
 type BulkReviewRow struct {
-	Reason string           `json:"reason,omitempty"`
-	Email  string           `json:"email"`
-	Before BulkReviewValues `json:"before"`
-	After  BulkReviewValues `json:"after"`
-	Status string           `json:"status"`
+	QueuedPlan bool             `json:"queuedPlan,omitempty"`
+	Reason     string           `json:"reason,omitempty"`
+	Email      string           `json:"email"`
+	Before     BulkReviewValues `json:"before"`
+	After      BulkReviewValues `json:"after"`
+	Status     string           `json:"status"`
 }
 type BulkReviewResult struct {
 	Rows  []BulkReviewRow `json:"rows"`
@@ -70,6 +71,10 @@ func (p BulkReviewPatch) validate() error {
 func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkReviewRow {
 	b := BulkReviewValues{r.Enable, r.ResetMax, r.TotalGB, r.ExpiryTime, r.LimitHwid, r.Group, r.Reset, r.ResetDay, r.ResetWeekday}
 	row := BulkReviewRow{Email: r.Email, Before: b, After: b, Status: "change"}
+	// This endpoint also works on installations without the optional next-plan feature.
+	if plans, ok := any(r).(interface{ HasQueuedPlan() bool }); ok && (p.Total != nil || p.Expiry != nil || p.Renewal != nil || p.AddBytes != 0 || p.AddDays != 0) {
+		row.QueuedPlan = plans.HasQueuedPlan()
+	}
 	v := &row.After
 	if p.Total != nil {
 		v.Total = *p.Total

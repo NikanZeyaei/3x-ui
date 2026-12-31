@@ -8,10 +8,11 @@
   "save": "Simpan",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "Paket dalam antrean menggantikan perpanjangan saat aktif. Menghapus kedua batas mencegah aktivasi otomatis.",
       "tab": "Tinjau suntingan",
       "preview": "Pratinjau perubahan",
       "apply": "Terapkan perubahan",
-      "hint": "Hanya perubahan yang aman yang diterapkan. Tanggal menggunakan waktu lokal Anda. Kolom yang tidak diedit mempertahankan nilai saat ini.",
+      "hint": "Hanya perubahan yang aman yang diterapkan. Tanggal menggunakan waktu lokal Anda. Kolom yang tidak diedit mempertahankan nilai saat ini. Jika ada kolom yang tidak kompatibel, semua perubahan untuk klien itu dilewati.",
       "total": "Batas lalu lintas",
       "expiry": "Kedaluwarsa",
       "devices": "Batas perangkat",

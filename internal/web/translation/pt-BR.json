@@ -8,10 +8,11 @@
   "save": "Salvar",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "O plano na fila substitui a renovação ao ser ativado. Remover ambos os limites impede a ativação automática.",
       "tab": "Revisar edições",
       "preview": "Prévia das alterações",
       "apply": "Aplicar alterações",
-      "hint": "Apenas alterações seguras serão aplicadas. As datas usam seu horário local. Os campos não editados mantêm os valores atuais.",
+      "hint": "Apenas alterações seguras serão aplicadas. As datas usam seu horário local. Os campos não editados mantêm os valores atuais. Se algum campo for incompatível, todas as alterações desse cliente serão ignoradas.",
       "total": "Limite de tráfego",
       "expiry": "Vencimento",
       "devices": "Limite de dispositivos",

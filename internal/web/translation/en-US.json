@@ -8,10 +8,11 @@
   "save": "Save",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "Queued plan replaces renewal on activation. Removing both limits prevents automatic activation.",
       "tab": "Review edits",
       "preview": "Preview changes",
       "apply": "Apply changes",
-      "hint": "Only safe changes are applied. Dates use your local time. Fields you leave unchanged keep their current values.",
+      "hint": "Only safe changes are applied. Dates use your local time. Fields you leave unchanged keep their current values. If any field is incompatible, the entire client is skipped.",
       "total": "Traffic limit",
       "expiry": "Expiry",
       "devices": "Device limit",

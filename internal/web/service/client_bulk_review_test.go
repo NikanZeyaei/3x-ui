@@ -135,3 +135,30 @@ func TestBulkReviewFrozenGroupAndCanonicalName(t *testing.T) {
 		t.Fatal("client outside frozen group was changed")
 	}
 }
+
+func TestBulkReviewMixedOutcomes(t *testing.T) {
+	setupBulkDB(t)
+	svc := &ClientService{}
+	clients := []model.Client{
+		{Email: "alex", ID: "11111111-1111-1111-1111-111111111111", Enable: true, TotalGB: 1000, ExpiryTime: 2100000000000},
+		{Email: "sam", ID: "22222222-2222-2222-2222-222222222222", Enable: true, TotalGB: 1000},
+	}
+	in := mkInbound(t, 22542, model.VLESS, vlessClientsSettings(t, clients))
+	if err := svc.SyncInbound(nil, in.Id, clients); err != nil {
+		t.Fatal(err)
+	}
+	run := func(prev BulkReviewResult) BulkReviewResult {
+		out, _, err := svc.ReviewBulkEdit(&InboundService{}, []string{"alex", "sam"}, nil, BulkReviewPatch{AddDays: 1, AddBytes: 100}, prev.Token, prev.Until)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	result := run(run(BulkReviewResult{}))
+	if len(result.Rows) != 2 || result.Rows[0].Status != "applied" || result.Rows[1].Status != "incompatible" {
+		t.Fatal(result)
+	}
+	if inboundClientByEmail(t, in.Id, "alex").TotalGB != 1100 || inboundClientByEmail(t, in.Id, "sam").TotalGB != 1000 {
+		t.Fatal("incompatible client partially updated")
+	}
+}

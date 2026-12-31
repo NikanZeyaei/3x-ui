@@ -8,10 +8,11 @@
   "save": "Uložiť",
   "bulkReview": {
     "labels": {
+      "queuedPlan": "Plán v poradí po aktivácii nahradí obnovenie. Odstránením oboch limitov zabránite automatickej aktivácii.",
       "tab": "Skontrolovať úpravy",
       "preview": "Náhľad zmien",
       "apply": "Použiť zmeny",
-      "hint": "Použijú sa iba bezpečné zmeny. Dátumy sú v miestnom čase. Neupravené polia si ponechajú svoje hodnoty.",
+      "hint": "Použijú sa iba bezpečné zmeny. Dátumy sú v miestnom čase. Neupravené polia si ponechajú svoje hodnoty. Ak je niektoré pole nekompatibilné, vynechajú sa všetky zmeny pre daného klienta.",
       "total": "Limit prenosu",
       "expiry": "Platnosť do",
       "devices": "Limit zariadení",
