@@ -6,7 +6,11 @@ const ids = z
   .transform((value) => value ?? []);
 export const BundleSchema = z.object({
   id: z.number().int(),
-  name: z.string().trim().min(1).max(64),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((v) => Array.from(v).length <= 64),
   revision: z.string(),
   paused: z.boolean(),
   clientIds: ids,

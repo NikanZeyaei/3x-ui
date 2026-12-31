@@ -171,3 +171,36 @@ func TestInboundBundleRejectsChangedDestination(t *testing.T) {
 		t.Fatalf("changed destination accepted: %v", err)
 	}
 }
+
+func TestInboundBundleRepairsDrift(t *testing.T) {
+	b, second, _ := bundleFixtures(t)
+	b = saveBundle(t, b, false, 1, 0)
+	if err := database.GetDB().Model(&model.Inbound{}).Where("id=?", second).Update("settings", vlessClientsSettings(t, []model.Client{})).Error; err != nil {
+		t.Fatal(err)
+	}
+	saveBundle(t, b, true, 0, 1)
+}
+
+func TestInboundBundleOneBadClientDoesNotBlockChunk(t *testing.T) {
+	b, second, _ := bundleFixtures(t)
+	bad := model.ClientRecord{Email: "invalid", UUID: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", Enable: true}
+	if err := database.GetDB().Create(&bad).Error; err != nil {
+		t.Fatal(err)
+	}
+	b.InboundIDs = []int{second}
+	b.ClientIDs = append(b.ClientIDs, bad.Id)
+	change := BundleChange{Bundle: b}
+	preview, err := PreviewInboundBundle(change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	change.Token = preview.Token
+	result, err := ApplyInboundBundle(change)
+	if err != nil || result.Failed != 1 {
+		t.Fatalf("result %+v err %v", result, err)
+	}
+	var links []model.ClientInbound
+	if err := database.GetDB().Where("inbound_id=? AND bundle_managed=?", second, true).Find(&links).Error; err != nil || len(links) != 1 || links[0].ClientId != b.ClientIDs[0] {
+		t.Fatal(links, err)
+	}
+}

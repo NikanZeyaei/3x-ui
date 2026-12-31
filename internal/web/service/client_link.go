@@ -204,7 +204,7 @@ type inboundLinkSpec struct {
 }
 
 func (s *ClientService) syncInboundDeltas(tx *gorm.DB, deltas []inboundClientDelta, prune bool, node *nodeInboundSyncResult) error {
-	if s.bundleWrite != nil {
+	if s.bundleWrite != nil && len(deltas) > 0 {
 		if err := s.bundleWrite.check(tx, deltas); err != nil {
 			return err
 		}

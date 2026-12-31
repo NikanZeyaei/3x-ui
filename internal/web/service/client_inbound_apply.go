@@ -304,7 +304,7 @@ func (s *ClientService) delInboundClients(inboundSvc *InboundService, inboundId 
 	var removed []removedClient
 	var newSettingsStr string
 	if fastRaw, fastRemoved, ok := removeClientsFast(db, inboundId, oldInbound.Settings, wanted); ok {
-		if len(fastRemoved) == 0 {
+		if len(fastRemoved) == 0 && s.bundleWrite == nil {
 			return false, nil
 		}
 		removed = make([]removedClient, len(fastRemoved))
@@ -337,7 +337,7 @@ func (s *ClientService) delInboundClients(inboundSvc *InboundService, inboundId 
 			}
 			newClients = append(newClients, client)
 		}
-		if len(removed) == 0 {
+		if len(removed) == 0 && s.bundleWrite == nil {
 			return false, nil
 		}
 		newClients = compactOrphans(db, newClients)
@@ -352,6 +352,16 @@ func (s *ClientService) delInboundClients(inboundSvc *InboundService, inboundId 
 		newSettingsStr = string(encoded)
 	}
 
+	// A managed link can outlive its settings entry. Include it in the
+	// same guarded delta, including mixed batches with real removals.
+	if s.bundleWrite != nil {
+		for _, r := range removed {
+			delete(wanted, r.email)
+		}
+		for email := range wanted {
+			removed = append(removed, removedClient{email: email, needApiDel: true})
+		}
+	}
 	prevSettings := oldInbound.Settings
 	oldInbound.Settings = newSettingsStr
 	newSettings := []byte(newSettingsStr)

@@ -140,10 +140,18 @@ function BundleManager({ onClose }: { onClose: () => void }) {
       void queryClient.invalidateQueries({ queryKey: keys.clients.root() });
       void queryClient.invalidateQueries({ queryKey: keys.inbounds.root() });
     },
-    onError: (err) => {
+    onError: async (err) => {
       setPreview(null);
       setFeedback({ type: 'error', text: err.message || t('somethingWentWrong') });
-      void query.refetch();
+      const latest = await query.refetch();
+      if (
+        draft?.id &&
+        latest.data &&
+        latest.data.bundles.find((b) => b.id === draft.id)?.revision !== draft.revision
+      ) {
+        setDraft(null);
+        setRemove(false);
+      }
     },
   });
   const locked = action.isPending;

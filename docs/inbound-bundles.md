@@ -22,3 +22,9 @@ All three routes require authenticated panel access. Use the panel's API referen
 1. Read `GET /panel/api/clients/inboundBundles` to see eligible clients and inbounds, bundle IDs and revisions.
 2. Send `POST /panel/api/clients/inboundBundles/preview` with a `bundle` object and a `delete` boolean. Set ID to zero to create a bundle. For edits and deletions supply its current ID and revision.
 3. Repeat the same body at `POST /panel/api/clients/inboundBundles/apply`, adding the returned `token` at the top level. A successful policy write can have a nonzero `failed` count or `nodePending` flag. Check these fields before assuming all clients have received the new configuration.
+
+## Concurrent changes and nodes
+
+Bundle updates run one at a time on the coordinating panel. During an active update, retry another edit after the first finishes. The preview expires when an affected inbound configuration changes. A failed batch is split to isolate invalid clients. Valid members can receive access while the panel retries outstanding changes.
+
+Manage bundles on the panel that owns the inbound. Remote nodes receive effective membership through normal sync. They do not inherit an independent bundle policy. The editor loads the client catalog when opened, so opening it can take longer on large panels.

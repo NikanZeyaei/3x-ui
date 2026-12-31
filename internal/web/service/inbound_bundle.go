@@ -238,7 +238,9 @@ func planBundles(tx *gorm.DB, list *BundleList, edit *BundleChange) (*bundlePlan
 }
 
 func ApplyInboundBundle(change BundleChange) (*BundleResult, error) {
-	bundleMu.Lock()
+	if !bundleMu.TryLock() {
+		return nil, errors.New("another bundle update is in progress, retry shortly")
+	}
 	defer bundleMu.Unlock()
 	end, ok := BeginDatabaseWork()
 	if !ok {
@@ -272,33 +274,35 @@ func ApplyInboundBundle(change BundleChange) (*BundleResult, error) {
 }
 
 // Saved policy is the durable retry queue. Remote propagation uses the panel's existing node delivery path.
-func ReconcileInboundBundles() {
+func ReconcileInboundBundles() bool {
 	if !bundleMu.TryLock() {
-		return
+		return false
 	}
 	defer bundleMu.Unlock()
 	end, ok := BeginDatabaseWork()
 	if !ok {
-		return
+		return false
 	}
 	defer end()
 	db := database.GetDB()
 	var enabled int
 	if err := db.Raw("SELECT 1 WHERE EXISTS (SELECT 1 FROM inbound_bundles) OR EXISTS (SELECT 1 FROM client_inbounds WHERE bundle_managed = ?)", true).Scan(&enabled).Error; err != nil {
 		logger.Warning("Inbound bundles: ", err)
-		return
+		return false
 	}
 	if enabled == 0 {
-		return
+		return false
 	}
 	plan, err := planBundles(db, &BundleList{}, nil)
 	if err != nil {
 		logger.Warning("Inbound bundles: ", err)
-		return
+		return false
 	}
-	if result := plan.apply(); result.Failed > 0 {
+	result := plan.apply()
+	if result.Failed > 0 {
 		logger.Warning("Pending inbound bundle changes: ", result.Failed)
 	}
+	return plan.preview.Attach+plan.preview.Detach > result.Failed
 }
 
 func (p *bundlePlan) apply() *BundleResult {
@@ -311,7 +315,8 @@ func (p *bundlePlan) apply() *BundleResult {
 			work = p.add
 		}
 		for _, id := range slices.Sorted(maps.Keys(work)) {
-			for batch := range slices.Chunk(work[id], 200) {
+			var applyChunk func([]BundleClient)
+			applyChunk = func(batch []BundleClient) {
 				emails := make([]string, 0, len(batch))
 				svc.bundleWrite = &bundleMutation{generation: p.generation, inbound: id, ids: map[string]int{}}
 				for _, c := range batch {
@@ -343,12 +348,22 @@ func (p *bundlePlan) apply() *BundleResult {
 				if err != nil {
 					errs = append(errs, err.Error())
 				}
+				// A batch-wide validation error should not starve valid members.
+				if done == 0 && len(batch) > 1 && len(errs) > 0 && !errors.Is(err, errBundleChanged) && p.generation == database.ConnectionGeneration() {
+					mid := len(batch) / 2
+					applyChunk(batch[:mid])
+					applyChunk(batch[mid:])
+					return
+				}
 				result.Failed += max(len(batch)-done, 0)
 				for _, msg := range errs {
 					if len(result.Errors) < 5 {
 						result.Errors = append(result.Errors, msg)
 					}
 				}
+			}
+			for batch := range slices.Chunk(work[id], 200) {
+				applyChunk(batch)
 			}
 		}
 	}
