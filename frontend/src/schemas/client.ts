@@ -24,6 +24,7 @@ export const ClientTrafficSchema = z.object({
 
 export const ClientRecordSchema = z
   .object({
+    editRevision: z.string().optional(),
     id: z.number().optional(),
     email: z.string(),
     subId: z.string().optional(),
@@ -217,6 +218,7 @@ export const ExternalLinkListSchema = z
 // AmneziaWG attachment at once -- this is what lets the edit form show each
 // protocol's real, distinct address instead of one ambiguous shared field.
 export const ClientHydrateSchema = z.object({
+  editRevision: z.string().optional(),
   client: ClientRecordSchema,
   inboundIds: nullableNumberArray,
   externalLinks: ExternalLinkListSchema.optional(),

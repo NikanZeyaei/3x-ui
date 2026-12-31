@@ -22,7 +22,8 @@ import (
 
 // Keep auto-renew clients (#6239) and non-expired quota-depleted clients whose
 // traffic resets on schedule (#7634), checked via client_inbounds.
-const depletedClientsClause = "reset = 0 and reset_day = 0 and reset_weekday = 0 and (" +
+const depletedClientsClause = "not exists (select 1 from clients c where c.email = client_traffics.email and c.next_plan is not null) and " +
+	"reset = 0 and reset_day = 0 and reset_weekday = 0 and (" +
 	"(expiry_time > 0 and expiry_time <= ?) or (" +
 	"total > 0 and up + down >= total" +
 	" and not exists (select 1 from clients c where c.email = client_traffics.email and c.traffic_reset is not null and c.traffic_reset <> '' and c.traffic_reset <> 'never')" +
@@ -116,6 +117,14 @@ func (s *InboundService) maintainTrafficLockedContext(ctx context.Context) (bool
 	err := database.GetDB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := database.LockPostgresWriter(tx); err != nil {
 			return err
+		}
+		// Use the same cutoff for plan activation and disableInvalidClients.
+		// Otherwise an expiry between the two scans would pause the new plan.
+		cutoff := tx.NowFunc()
+		tx = tx.Session(&gorm.Session{NowFunc: func() time.Time { return cutoff }})
+		// Consume a replacement before the previous schedule can renew or disable it.
+		if err := activateNextPlansTx(tx, batch, ""); err != nil {
+			return fmt.Errorf("activate next plans: %w", err)
 		}
 		needRestart0, count, err := s.autoRenewClients(tx, batch)
 		if err != nil {
@@ -578,7 +587,7 @@ func (s *InboundService) autoRenewClients(tx *gorm.DB, mutationBatch *trafficMut
 		Where("reset_max <= 0 or reset_count < reset_max").
 		Where("email IN (?)", tx.Table("client_inbounds ci").
 			Select("c.email").
-			Joins("JOIN clients c ON c.id = ci.client_id")).
+			Joins("JOIN clients c ON c.id = ci.client_id").Where("c.next_plan IS NULL")).
 		Find(&traffics).Error
 	if err != nil {
 		return false, 0, err

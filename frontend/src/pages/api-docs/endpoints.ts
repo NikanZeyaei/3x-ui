@@ -2744,6 +2744,66 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/clients/nextPlan',
+        summary:
+          'Read current usage and the queued replacement plan. A null plan means no replacement is pending. Use clientId and plan.id for the next write.',
+        params: [{ name: 'email', in: 'query', type: 'string', desc: 'Client email.' }],
+        response:
+          '{"success":true,"obj":{"clientId":1,"total":10737418240,"used":0,"enabled":true,"expiry":0,"recurring":false,"plan":null}}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/nextPlan',
+        summary:
+          'Queue, replace, activate or cancel one next plan. Automatic activation occurs at expiry or exhaustion and replaces recurring renewal. Disabled clients wait. Existing independent traffic reset schedules remain unchanged.',
+        params: [
+          { name: 'email', in: 'body (json)', type: 'string' },
+          { name: 'clientId', in: 'body (json)', type: 'integer' },
+          {
+            name: 'action',
+            in: 'body (json)',
+            type: 'string',
+            enum: ['queue', 'activate', 'cancel'],
+          },
+          {
+            name: 'expectedId',
+            in: 'body (json)',
+            type: 'string',
+            desc: 'Current plan ID when replacing, activating or cancelling. Empty when first queueing.',
+          },
+          {
+            name: 'bytes',
+            in: 'body (json)',
+            type: 'integer',
+            optional: true,
+            desc: 'Positive allowance required for queue.',
+          },
+          {
+            name: 'days',
+            in: 'body (json)',
+            type: 'integer',
+            optional: true,
+            desc: '1–36500 days, required for queue.',
+          },
+          {
+            name: 'carry',
+            in: 'body (json)',
+            type: 'boolean',
+            optional: true,
+            desc: 'Add unused finite traffic at activation.',
+          },
+          {
+            name: 'firstUse',
+            in: 'body (json)',
+            type: 'boolean',
+            optional: true,
+            desc: 'Start the term on the first use after activation.',
+          },
+        ],
+        body: '{"email":"example","clientId":1,"action":"queue","expectedId":"","bytes":107374182400,"days":30,"carry":true}',
+      },
+      {
+        method: 'GET',
         path: '/panel/api/clients/usageHistory/:email',
         summary:
           "Usage and change history for one client, behind the edit modal's history button. lifetimeUp/lifetimeDown are every archived window plus the client's live counters; currentUp/currentDown are the still-open window. windows lists the closed cycles, newest first (reason: reset | renew | earlier): one is archived whenever a traffic reset or an auto-renewal zeroes the client's counters, the newest 100 are kept and older ones are folded into a single earlier row, so the lifetime total does not change. nodes is the per-node upload/download accumulated since the last reset. changes is the metadata change log, newest first, capped at the newest 200 rows: one row per changed field (subId, expiry, dataLimit, enable, limitIp, limitHwid, adTag, group, renewalPlan) and a name row for a rename; source is panel | tgbot | auto-renew | node (renamed on a node or by another master of it). A renamed client keeps its history under the new email. The history belongs to the client: once the client is deleted, its history is removed within five minutes. Requires an admin token or a panel login session.",

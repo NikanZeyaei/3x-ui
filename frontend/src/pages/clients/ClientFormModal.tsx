@@ -53,6 +53,7 @@ import type {
 } from '@/hooks/useClients';
 import { useFail2banStatusQuery, getLimitIpNotice } from '@/api/queries/useFail2banStatusQuery';
 import ClientRenewalFields from './ClientRenewalFields';
+import NextPlanButton from './NextPlanButton';
 import { ClientFormSchema, ClientCreateFormSchema, type ClientFormValues } from '@/schemas/client';
 import './ClientFormModal.css';
 
@@ -826,6 +827,7 @@ export default function ClientFormModal({
     const originalBytes = (isEdit ? client : cloneOf)?.totalGB ?? null;
     const totalBytes = resolveTotalBytes(originalBytes, values.totalGB);
     const clientPayload: Record<string, unknown> = {
+      editRevision: isEdit ? client?.editRevision : undefined,
       email: values.email.trim(),
       subId: values.subId,
       id: values.uuid,
@@ -982,6 +984,14 @@ export default function ClientFormModal({
                   {t('pages.inbounds.resetTraffic')}
                 </Button>
               </Popconfirm>
+            )}
+            {isEdit && client?.email && (
+              <NextPlanButton
+                key={client.email}
+                email={client.email}
+                zIndex={CLIENT_IP_LOG_MODAL_Z_INDEX}
+                onActivated={close}
+              />
             )}
             {isEdit && client?.email && (
               <Button

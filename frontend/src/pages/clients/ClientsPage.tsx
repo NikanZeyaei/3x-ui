@@ -780,7 +780,7 @@ export default function ClientsPage() {
           ? {
               id,
               mode: 'edit',
-              client: { ...row, ...full.client },
+              client: { ...row, ...full.client, editRevision: full.editRevision },
               attachedIds,
               externalLinks: full.externalLinks,
               tunnelAllowedIPs: full.tunnelAllowedIPs,

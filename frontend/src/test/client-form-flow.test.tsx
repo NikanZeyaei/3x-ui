@@ -21,6 +21,7 @@ const REALITY_INBOUND = {
 
 const CLIENT = {
   email: 'testuser',
+  editRevision: 'loaded-revision',
   flow: 'xtls-rprx-vision',
   uuid: '11111111-1111-1111-1111-111111111111',
   subId: 'subid123',
@@ -58,6 +59,7 @@ describe('ClientFormModal — Vision flow preservation', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /save/i }));
     await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).toMatchObject({ editRevision: 'loaded-revision' });
     expect(savedFlow(save)).toBe('xtls-rprx-vision');
   });
 });

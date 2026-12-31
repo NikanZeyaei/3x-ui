@@ -220,6 +220,7 @@ func (s *ClientService) TunnelAllowedIPsByInbound(inboundSvc *InboundService, em
 
 // ClientDetailPayload matches the JSON shape returned by /clients/get endpoints.
 type ClientDetailPayload struct {
+	EditRevision     string                     `json:"editRevision,omitempty"`
 	Client           *model.ClientRecord        `json:"client"`
 	InboundIds       []int                      `json:"inboundIds"`
 	ExternalLinks    []model.ClientExternalLink `json:"externalLinks"`
@@ -354,6 +355,7 @@ func (s *ClientService) BuildClientPayloads(inboundSvc *InboundService, records 
 		}
 		out = append(out, ClientDetailPayload{
 			Client:           &recCopy,
+			EditRevision:     recCopy.SnapshotRevision,
 			InboundIds:       ibIds,
 			ExternalLinks:    extLinks,
 			UsedTraffic:      usedTraffic,
