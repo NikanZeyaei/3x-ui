@@ -16231,6 +16231,56 @@
         }
       }
     },
+    "/panel/api/clients/bulkReview": {
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Preview a bulk edit. Repeat with token and until to apply within five minutes.",
+        "operationId": "post_panel_api_clients_bulkReview",
+        "description": "Use emails or a group and scopeToken. Patch fields are total or addBytes, expiry (Unix milliseconds) or addDays, devices, group and renewal (fixed days replacing any calendar schedule). Omit to keep, set zero or empty group to clear. One incompatible field skips that client. A new renewal interval clears the previous renewal cap. Maximum 2000 clients. If pending is true, repeat the identical confirmation to retrieve per-client results. The panel keeps the last 32 jobs in memory for up to 15 minutes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "emails": [
+                  "demo"
+                ],
+                "patch": {
+                  "total": 53687091200,
+                  "addDays": 7
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/clients/bulkAdjust": {
       "post": {
         "tags": [

@@ -57,6 +57,7 @@ type ClientService struct {
 	pushedOver []model.Client
 	// WriteOrigin specifies who initiated a client mutation for provenance transitions.
 	WriteOrigin ClientWriteOrigin
+	reviewGuard *bulkReviewGuard
 }
 
 // ErrClientNotInInbound is returned (wrapped) when a client cannot be located

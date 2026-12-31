@@ -2260,6 +2260,10 @@ export default function ClientsPage() {
         <LazyMount when={bulkAdjustOpen}>
           <ClientBulkAdjustModal
             open={bulkAdjustOpen}
+            reviewTarget={{ emails: [...selectedRowKeys] }}
+            onReviewed={() => {
+              void refresh();
+            }}
             count={selectedRowKeys.length}
             onOpenChange={setBulkAdjustOpen}
             onSubmit={async (addDays, addBytes, flow, limitHwid, adTag, externalLinks) => {

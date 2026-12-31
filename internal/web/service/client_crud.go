@@ -1383,6 +1383,9 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 	if err != nil {
 		return false, err
 	}
+	if err := s.reviewGuard.check(database.GetDB()); err != nil {
+		return false, err
+	}
 	defer watchClientChanges(clientChangeSourcePanel, existing.Email).record()
 	inboundIds, err := s.GetInboundIdsForRecord(id)
 	if err != nil {
@@ -1495,9 +1498,12 @@ func (s *ClientService) update(inboundSvc *InboundService, id int, updated model
 	// A client the quota loop switched off comes back on when this update
 	// restores a usable window, as BulkAdjust already does on a renewal (#5619).
 	noteSwitch := clientSwitchNote(noteClientSwitch)
-	if !updated.Enable && s.renewalReenables(existing.Email, updated.TotalGB, updated.ExpiryTime) {
+	if !updated.Enable && (s.reviewGuard == nil || s.reviewGuard.enable) && s.renewalReenables(existing.Email, updated.TotalGB, updated.ExpiryTime) {
 		updated.Enable = true
 		noteSwitch = stampClientSwitch
+	}
+	if s.reviewGuard != nil && updated.Enable != s.reviewGuard.enable {
+		return false, errStaleBulkReview
 	}
 	if updated.Enable == existing.Enable {
 		noteSwitch = nil
@@ -1874,6 +1880,9 @@ func (s *ClientService) updateBatchedNonTunnel(
 	nowMs := time.Now().UnixMilli()
 
 	txErr := runSerializedTx(func(tx *gorm.DB) error {
+		if err := s.reviewGuard.check(tx); err != nil {
+			return err
+		}
 		inboundsByID, idxByID, err := loadInboundsForClientWrite(tx, inboundIds)
 		if err != nil {
 			return err
