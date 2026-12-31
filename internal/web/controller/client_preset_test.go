@@ -35,6 +35,7 @@ func TestClientPresetRoundTrip(t *testing.T) {
 	call("POST", "/presets", body, true)
 	call("POST", "/presets", body, false)
 	call("POST", "/presets", strings.Replace(body, "[1]", "[42]", 1), false)
+	call("POST", "/presets", strings.ReplaceAll(strings.Replace(body, "Trial", "Invalid", 1), `"days":1`, `"days":1,"prefix":"bad name"`), false)
 	got := call("GET", "/presets", "", true)
 	if !strings.Contains(got, "Trial") || strings.Contains(got, "NEVER_SAVE") {
 		t.Fatal(got)

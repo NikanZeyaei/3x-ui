@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 
@@ -16,6 +17,9 @@ import (
 func validatePreset(p *model.ClientPreset) error {
 	p.Name = strings.TrimSpace(p.Name)
 	v := &p.Policy
+	if strings.IndexFunc(v.Prefix+v.Suffix, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return errors.New("client naming patterns cannot contain whitespace or control characters")
+	}
 	if p.Name == "" || len(p.Name) > 128 || len(v.Group) > 128 || len(v.Prefix)+len(v.Suffix) > 96 || strings.ContainsAny(v.Prefix+v.Suffix, "/\\?#\r\n\x00") || len(v.InboundIDs) == 0 || len(v.InboundIDs) > 1000 {
 		return errors.New("check preset name, naming pattern and inbound selection")
 	}
@@ -24,7 +28,7 @@ func validatePreset(p *model.ClientPreset) error {
 	}
 	switch v.Start {
 	case "first", "now":
-		if v.Days <= 0 || v.Days > 36500 {
+		if v.Days < 1.0/86400000 || v.Days > 36500 {
 			return errors.New("invalid duration")
 		}
 		v.Cutoff = 0

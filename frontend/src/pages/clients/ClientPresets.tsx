@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Alert,
   Button,
   Flex,
   Input,
@@ -44,7 +45,12 @@ const presetSchema = z.object({
   }),
 });
 type Policy = z.infer<typeof presetSchema>['policy'];
-type Values = z.infer<typeof fields> & { expiryTime: number };
+type Values = z.infer<typeof fields> & {
+  expiryTime: number;
+  emailMethod?: number;
+  emailPrefix?: string;
+  emailPostfix?: string;
+};
 const path = '/panel/api/clients/presets';
 const DAY = 86400000;
 export function presetExpiry(p: Policy, now: number) {
@@ -71,6 +77,7 @@ export default function ClientPresets({
   const { t } = useTranslation();
   const [msg, context] = message.useMessage();
   const [id, setId] = useState<number>();
+  const [rejected, setRejected] = useState<number>();
   const [draft, setDraft] = useState<z.infer<typeof presetSchema>>();
   const [busy, setBusy] = useState(false);
   const { data = [], refetch } = useQuery({
@@ -83,6 +90,7 @@ export default function ClientPresets({
     retry: false,
   });
   const current = data.find((p) => p.id === id);
+  const stale = data.find((p) => p.id === rejected);
   function saveAs() {
     const v = read();
     const parsed = fields.safeParse(v);
@@ -107,8 +115,18 @@ export default function ClientPresets({
         start,
         cutoff: Math.max(0, v.expiryTime),
         days: v.expiryTime < 0 ? delayedDaysFromExpiry(v.expiryTime) : old?.days || 30,
-        prefix: old?.prefix ?? '',
-        suffix: old?.suffix ?? '',
+        prefix:
+          v.emailMethod === undefined
+            ? (old?.prefix ?? '')
+            : v.emailMethod > 0
+              ? (v.emailPrefix ?? '')
+              : '',
+        suffix:
+          v.emailMethod === undefined
+            ? (old?.suffix ?? '')
+            : v.emailMethod > 2
+              ? (v.emailPostfix ?? '')
+              : '',
       },
     });
   }
@@ -119,13 +137,20 @@ export default function ClientPresets({
     }
     setBusy(true);
     try {
-      const r = await HttpUtil.post(path + (remove ? '/delete' : ''), remove ? { id } : draft, {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const r = await HttpUtil.post(
+        path + (remove ? '/delete' : ''),
+        remove ? { id: rejected ?? id } : draft,
+        {
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
       if (!r.success) return;
+      setRejected(undefined);
       setId(remove ? undefined : presetSchema.parse(r.obj).id);
       setDraft(undefined);
       await refetch();
+    } catch {
+      msg.error(t('somethingWentWrong'));
     } finally {
       setBusy(false);
     }
@@ -145,6 +170,7 @@ export default function ClientPresets({
           value={current?.id}
           options={data.map((p) => ({ label: p.name, value: p.id }))}
           onChange={(key?: number) => {
+            setRejected(undefined);
             const p = data.find((row) => row.id === key);
             if (!p) {
               setId(undefined);
@@ -154,8 +180,8 @@ export default function ClientPresets({
               p.policy.inboundIds.some((n) => !inbounds.some((i) => i.id === n)) ||
               (p.policy.start === 'fixed' && p.policy.cutoff <= Date.now())
             ) {
-              msg.warning(t('clientPresets.stale'));
-              setId(key);
+              setId(undefined);
+              setRejected(key);
               return;
             }
             apply(
@@ -169,12 +195,21 @@ export default function ClientPresets({
         <Button icon={<SaveOutlined aria-hidden />} onClick={saveAs}>
           {current ? t('clientPresets.edit') : t('clientPresets.save')}
         </Button>
-        {current && (
+        {(current || stale) && (
           <Popconfirm title={t('clientPresets.remove')} onConfirm={() => submit(true)}>
             <Button danger icon={<DeleteOutlined aria-hidden />} aria-label={t('delete')} />
           </Popconfirm>
         )}
       </Flex>
+      {stale && (
+        <Alert
+          type="warning"
+          showIcon
+          title={stale.name + ' · ' + t('clientPresets.stale')}
+          closable
+          onClose={() => setRejected(undefined)}
+        />
+      )}
       {draft && (
         <Modal
           open

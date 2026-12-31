@@ -57,3 +57,23 @@ it('saves only policy fields from a client form', async () => {
     policy: { ...policy, start: 'first', cutoff: 0 },
   });
 });
+
+it('takes the active naming fields from Bulk Add', async () => {
+  vi.spyOn(HttpUtil, 'get').mockResolvedValue(new Msg(true, '', []));
+  renderWithProviders(
+    <ClientPresets
+      read={() => ({
+        ...policy,
+        expiryTime: 0,
+        emailMethod: 3,
+        emailPrefix: 'west-',
+        emailPostfix: '-trial',
+      })}
+      apply={vi.fn()}
+      inbounds={[{ id: 1 }]}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
+  expect(await screen.findByDisplayValue('west-')).toBeTruthy();
+  expect(screen.getByDisplayValue('-trial')).toBeTruthy();
+});
