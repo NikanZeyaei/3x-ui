@@ -186,3 +186,22 @@ func TestNextPlanBrokenBindingRollsBack(t *testing.T) {
 		t.Fatalf("failed plan leaked through or blocked cutoff: %+v %v", state, err)
 	}
 }
+
+func TestNextPlanMissingTraffic(t *testing.T) {
+	req := queueTestPlan(t, time.Now().Add(time.Hour).UnixMilli(), 100)
+	if err := database.GetDB().Where("email=?", req.Email).Delete(&xray.ClientTraffic{}).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := &InboundService{}
+	state, err := svc.clientService.NextPlan(req.Email)
+	if err != nil || state.Plan == nil || state.Enabled {
+		t.Fatalf("lost pending plan %+v %v", state, err)
+	}
+	if err := svc.ChangeNextPlan(req); err == nil {
+		t.Fatal("replaced plan without a traffic record")
+	}
+	req.Action = "cancel"
+	if err := svc.ChangeNextPlan(req); err != nil {
+		t.Fatal(err)
+	}
+}

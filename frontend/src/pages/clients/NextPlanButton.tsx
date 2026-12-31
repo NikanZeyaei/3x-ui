@@ -15,12 +15,12 @@ import {
   Spin,
   Tag,
   Typography,
-  message,
   theme,
 } from 'antd';
 
 import { HttpUtil, SizeFormatter } from '@/utils';
 import { keys } from '@/api/queryKeys';
+import { getMessage } from '@/utils/messageBus';
 
 const GiB = 1024 ** 3;
 const endpoint = '/panel/api/clients/nextPlan';
@@ -118,7 +118,7 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
         return;
       }
       void cache.invalidateQueries({ queryKey: keys.clients.root() });
-      message.success(
+      getMessage().success(
         action === 'cancel'
           ? t('pages.clients.nextPlan.cancelled', 'Next plan cancelled')
           : action === 'activate'
@@ -130,6 +130,8 @@ function NextPlanDialog({ email, zIndex, onActivated, onClose }: Props & { onClo
         setEditing(false);
         await query.refetch();
       }
+    } catch {
+      setError(t('somethingWentWrong'));
     } finally {
       setBusy(false);
     }

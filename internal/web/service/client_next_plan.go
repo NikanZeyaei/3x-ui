@@ -80,7 +80,7 @@ func decodeNextPlan(raw *string) (*NextPlan, error) {
 func (s *ClientService) NextPlan(email string) (*NextPlanState, error) {
 	db := database.GetDB()
 	var client model.ClientRecord
-	if err := db.Select("id, next_plan, enable").Where("email = ?", email).Take(&client).Error; err != nil {
+	if err := db.Select("id, next_plan, enable, total_gb, expiry_time").Where("email = ?", email).Take(&client).Error; err != nil {
 		return nil, err
 	}
 	plan, err := decodeNextPlan(client.NextPlan)
@@ -91,8 +91,16 @@ func (s *ClientService) NextPlan(email string) (*NextPlanState, error) {
 	if err := db.Where("email = ?", email).Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 {
-		return nil, errors.New("attach the client to an inbound before scheduling a plan")
+	var attachments int64
+	if err := db.Model(&model.ClientInbound{}).Where("client_id = ?", client.Id).Count(&attachments).Error; err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 || attachments == 0 {
+		if plan == nil {
+			return nil, errors.New("attach the client to an inbound before scheduling a plan")
+		}
+		// Keep an existing purchase visible and cancellable while detached.
+		return &NextPlanState{ClientID: client.Id, Plan: plan, Total: client.TotalGB, Expiry: client.ExpiryTime}, nil
 	}
 	if _, err := depletedByAnyServer(db, rows); err != nil {
 		return nil, err
@@ -128,7 +136,7 @@ func (s *InboundService) ChangeNextPlan(input NextPlanRequest) error {
 				return errors.New("a positive traffic allowance and 1 to 36500 days are required")
 			}
 			var count int64
-			if err := tx.Model(&model.ClientInbound{}).Where("client_id = ?", client.Id).Count(&count).Error; err != nil {
+			if err := tx.Model(&model.ClientInbound{}).Where("client_id = ? AND EXISTS (SELECT 1 FROM client_traffics WHERE email = ?)", client.Id, input.Email).Count(&count).Error; err != nil {
 				return err
 			}
 			if count == 0 {
