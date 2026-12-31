@@ -179,3 +179,43 @@ func TestDiagnosticsAppVariants(t *testing.T) {
 		}
 	}
 }
+
+func TestDiagnosticsOnlyRemoteSources(t *testing.T) {
+	initSubFetchDB(t)
+	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("vless://11111111-2222-4333-8444-555555555555@external.example.test:443?security=none&type=tcp#external\n"))
+	}))
+	defer up.Close()
+	prev := subscriptionHTTPClient
+	subscriptionHTTPClient = up.Client()
+	defer func() { subscriptionHTTPClient = prev }()
+	c := model.ClientRecord{Email: "r@e", SubID: "remoteonly", Enable: true, UUID: "11111111-1111-1111-1111-111111111111"}
+	if err := database.GetDB().Create(&c).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := database.GetDB().Create(&model.ClientExternalLink{ClientId: c.Id, Kind: model.ExternalLinkKindSubscription, Value: up.URL}).Error; err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	a := NewSUBController(router.Group("/"), WithSUBPath("/sub/"), WithSUBJsonPath("/json/"), WithSUBClashPath("/clash/"), WithSUBClashEnabled(true), WithSUBClashAutoDetect(true), WithSUBClashUserAgentRegex("(?i)mihomo"))
+	t.Cleanup(a.Close)
+	s := &Server{sub: a, ctx: t.Context()}
+	if _, err := s.SubscriptionDiagnostics(t.Context(), "remoteonly", "enable", "", SubscriptionDownloadTarget{RequestHost: "p.example"}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.SubscriptionDiagnostics(t.Context(), "remoteonly", "preview", "Mihomo/1.19", SubscriptionDownloadTarget{RequestHost: "p.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "http://p.example/sub/remoteonly", nil)
+	req.Header.Set("User-Agent", "Mihomo/1.19")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	h, err := s.SubscriptionDiagnostics(t.Context(), "remoteonly", "history", "", SubscriptionDownloadTarget{})
+	if err != nil || rec.Code != http.StatusOK || len(h.History.Rows) != 1 || h.History.Rows[0].Format != "Clash" {
+		t.Fatal(rec.Code, h, err)
+	}
+	if p := d.Preview; p.Format != "Clash" || !p.EntriesUnknown || p.RemoteSkipped != 1 || len(p.Rules) != 1 {
+		t.Fatal(p)
+	}
+}

@@ -28,15 +28,16 @@ type InboundPreview struct {
 }
 
 type RenderPreview struct {
-	Format        string                 `json:"format"`
-	Rules         []string               `json:"rules"`
-	Entries       int                    `json:"entries"`
-	RemoteSkipped int                    `json:"remoteSkipped"`
-	StatusOnly    bool                   `json:"statusOnly"`
-	Inbounds      []*InboundPreview      `json:"inbounds"`
-	Slots         service.HwidSlotStatus `json:"slots"`
-	Enabled       bool                   `json:"enabled"`
-	byID          map[int]*InboundPreview
+	Format         string                 `json:"format"`
+	Rules          []string               `json:"rules"`
+	EntriesUnknown bool                   `json:"entriesUnknown,omitempty"`
+	Entries        int                    `json:"entries"`
+	RemoteSkipped  int                    `json:"remoteSkipped"`
+	StatusOnly     bool                   `json:"statusOnly"`
+	Inbounds       []*InboundPreview      `json:"inbounds"`
+	Slots          service.HwidSlotStatus `json:"slots"`
+	Enabled        bool                   `json:"enabled"`
+	byID           map[int]*InboundPreview
 }
 
 type traceKey struct{}
@@ -180,6 +181,7 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 		p.Entries = 0
 		p.StatusOnly = false
 		p.RemoteSkipped = 0
+		p.EntriesUnknown = false
 		for _, row := range p.Inbounds {
 			if row.Reason == "hosts" || row.Reason == "included" {
 				row.Reason = "unsupported"
@@ -193,7 +195,7 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 		if err != nil {
 			return nil, err
 		}
-		if found {
+		if found || p.EntriesUnknown {
 			p.Format = "Clash"
 			return p, nil
 		}
@@ -205,7 +207,7 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 		if err != nil {
 			return nil, err
 		}
-		if found {
+		if found || p.EntriesUnknown {
 			p.Format = "JSON"
 			return p, nil
 		}
@@ -220,7 +222,7 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 	if err != nil {
 		return nil, err
 	}
-	if found {
+	if found || p.EntriesUnknown {
 		if !loon && IsIncyClient(ua) && a.subIncyEnableRouting {
 			if _, remote, _ := common.ParseRemoteRoutingURL(a.subIncyRoutingRules); remote {
 				p.RemoteSkipped++

@@ -39,6 +39,7 @@ interface Diagnostics {
     entries: number;
     statusOnly: boolean;
     remoteSkipped: number;
+    entriesUnknown?: boolean;
     slots: { active: boolean; registered: number; limit: number; full: boolean };
     rules: string[];
     inbounds: Decision[];
@@ -207,9 +208,11 @@ export default function SubscriptionDiagnostics({
               <Flex gap={8} wrap align="center" role="status">
                 <Tag color={preview.entries ? 'blue' : 'orange'}>{preview.format}</Tag>
                 <Typography.Text strong>
-                  {preview.entries === 1
-                    ? t('subscriptionDiagnostics.single', { n: preview.entries })
-                    : t('subscriptionDiagnostics.multiple', { n: preview.entries })}
+                  {preview.entriesUnknown
+                    ? t('subscriptionDiagnostics.multiple', { n: '?' })
+                    : preview.entries === 1
+                      ? t('subscriptionDiagnostics.single', { n: preview.entries })
+                      : t('subscriptionDiagnostics.multiple', { n: preview.entries })}
                 </Typography.Text>
                 <Typography.Text type="secondary">
                   {preview.rules.map((rule) => rules[rule]).join(' → ')}

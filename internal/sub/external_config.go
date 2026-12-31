@@ -105,6 +105,7 @@ func expandEntryContext(ctx context.Context, e externalLinkEntry) []expandedLink
 	if e.Kind == model.ExternalLinkKindSubscription {
 		if d := traceFrom(ctx); d != nil {
 			d.RemoteSkipped++
+			d.EntriesUnknown = true
 			return nil
 		}
 		res := fetchSubscriptionLinksContext(ctx, e.Value)
