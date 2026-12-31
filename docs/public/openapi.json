@@ -18603,6 +18603,151 @@
         }
       }
     },
+    "/panel/api/clients/nextPlan": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Read current usage and the queued replacement plan. A null plan means no replacement is pending. Use clientId and plan.id for the next write.",
+        "operationId": "get_panel_api_clients_nextPlan",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": true,
+            "description": "Client email.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "obj": {
+                    "clientId": 1,
+                    "total": 10737418240,
+                    "used": 0,
+                    "enabled": true,
+                    "expiry": 0,
+                    "recurring": false,
+                    "plan": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Queue, replace, activate or cancel one next plan. Automatic activation occurs at expiry or exhaustion and replaces recurring renewal. Disabled clients wait. Existing independent traffic reset schedules remain unchanged.",
+        "operationId": "post_panel_api_clients_nextPlan",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "clientId": {
+                    "type": "integer",
+                    "description": ""
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "queue",
+                      "activate",
+                      "cancel"
+                    ],
+                    "description": ""
+                  },
+                  "expectedId": {
+                    "type": "string",
+                    "description": "Current plan ID when replacing, activating or cancelling. Empty when first queueing."
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "description": "Positive allowance required for queue."
+                  },
+                  "days": {
+                    "type": "integer",
+                    "description": "1–36500 days, required for queue."
+                  },
+                  "carry": {
+                    "type": "boolean",
+                    "description": "Add unused finite traffic at activation."
+                  },
+                  "firstUse": {
+                    "type": "boolean",
+                    "description": "Start the term on the first use after activation."
+                  }
+                },
+                "required": [
+                  "email",
+                  "clientId",
+                  "action",
+                  "expectedId"
+                ]
+              },
+              "example": {
+                "email": "example",
+                "clientId": 1,
+                "action": "queue",
+                "expectedId": "",
+                "bytes": 107374182400,
+                "days": 30,
+                "carry": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/clients/usageHistory/{email}": {
       "get": {
         "tags": [

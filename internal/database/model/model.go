@@ -1179,6 +1179,11 @@ type Client struct {
 }
 
 type ClientRecord struct {
+	// A pending plan follows the client through renames and disappears on delete.
+	// Only the plan transaction writes it. Ordinary saves, clones, and node
+	// snapshots must never clear or copy a pending purchase.
+	NextPlan *string `json:"-" gorm:"->;type:text;index:idx_clients_next_plan,where:next_plan IS NOT NULL"`
+
 	SnapshotRevision  string            `json:"-" gorm:"->;not null;default:''"`
 	Id                int               `json:"id" gorm:"primaryKey;autoIncrement"`
 	Email             string            `json:"email" gorm:"uniqueIndex;not null"`

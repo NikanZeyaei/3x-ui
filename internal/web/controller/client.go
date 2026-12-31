@@ -68,6 +68,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.GET("/get/tgId/:tgId", a.getByTgId)
 	g.GET("/traffic/:email", a.getTrafficByEmail)
 	g.GET("/usageHistory/:email", a.getUsageHistory)
+	a.registerNextPlanRoutes(g)
 	g.GET("/subLinks/:subId", a.getSubLinks)
 	g.GET("/subscription/download/:subId", a.downloadSubscription)
 	g.POST("/subLinks/lookup", a.lookupSubLinkIdentities)
