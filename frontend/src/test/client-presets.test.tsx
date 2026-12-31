@@ -1,3 +1,4 @@
+import { presetNaming } from '@/pages/clients/ClientBulkAddModal';
 import { expect, it, vi, afterEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { HttpUtil, Msg } from '@/utils';
@@ -76,4 +77,43 @@ it('takes the active naming fields from Bulk Add', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save as preset' }));
   expect(await screen.findByDisplayValue('west-')).toBeTruthy();
   expect(screen.getByDisplayValue('-trial')).toBeTruthy();
+});
+it('keeps the quantity or range and ignores an empty preset naming pattern', () => {
+  const v = { emailMethod: 0, firstNum: 5, quantity: 50 };
+  expect(presetNaming(v, '', '@vip')).toMatchObject({ emailMethod: 3, lastNum: 54 });
+  expect(presetNaming({ ...v, emailMethod: 4 }, '', '')).toEqual({});
+  expect(presetNaming({ ...v, emailMethod: 4 }, 'trial', '')).toEqual({
+    emailMethod: 4,
+    emailPrefix: 'trial',
+    emailPostfix: '',
+  });
+});
+
+it('requires explicit repair before loading a stale preset, excluding removed inbounds', async () => {
+  const apply = vi.fn();
+  vi.spyOn(HttpUtil, 'get').mockResolvedValue(
+    new Msg(true, '', [
+      {
+        id: 7,
+        name: 'Old plan',
+        policy: { ...policy, start: 'fixed', cutoff: 1, inboundIds: [1, 2] },
+      },
+    ]),
+  );
+  renderWithProviders(
+    <ClientPresets
+      read={() => ({ ...policy, expiryTime: 0 })}
+      apply={apply}
+      inbounds={[{ id: 1 }]}
+    />,
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  fireEvent.click(await screen.findByText('Old plan'));
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit preset' }));
+  expect(apply).toHaveBeenCalledWith(
+    expect.objectContaining({ inboundIds: [1], expiryTime: 0, totalGB: 50 }),
+    '',
+    '',
+  );
 });

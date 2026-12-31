@@ -77,6 +77,7 @@ export default function ClientPresets({
   const { t } = useTranslation();
   const [msg, context] = message.useMessage();
   const [id, setId] = useState<number>();
+  const [appliedExpiry, setAppliedExpiry] = useState<number>();
   const [rejected, setRejected] = useState<number>();
   const [draft, setDraft] = useState<z.infer<typeof presetSchema>>();
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,12 @@ export default function ClientPresets({
     const v = read();
     const parsed = fields.safeParse(v);
     if (!parsed.success) {
-      msg.warning(t('pages.clients.selectInbound'));
+      const issue = parsed.error.issues[0];
+      msg.warning(
+        issue.path[0] === 'inboundIds'
+          ? t('pages.clients.selectInbound')
+          : issue.path.join('.') + ' · ' + issue.message,
+      );
       return;
     }
     const old = current?.policy;
@@ -103,7 +109,7 @@ export default function ClientPresets({
       v.expiryTime < 0
         ? 'first'
         : v.expiryTime > 0
-          ? old?.start === 'now'
+          ? old?.start === 'now' && appliedExpiry === v.expiryTime
             ? 'now'
             : 'fixed'
           : 'never';
@@ -184,11 +190,9 @@ export default function ClientPresets({
               setRejected(key);
               return;
             }
-            apply(
-              { ...fields.parse(p.policy), expiryTime: presetExpiry(p.policy, Date.now()) },
-              p.policy.prefix,
-              p.policy.suffix,
-            );
+            const expiryTime = presetExpiry(p.policy, Date.now());
+            setAppliedExpiry(expiryTime);
+            apply({ ...fields.parse(p.policy), expiryTime }, p.policy.prefix, p.policy.suffix);
             setId(key);
           }}
         />
@@ -206,6 +210,33 @@ export default function ClientPresets({
           type="warning"
           showIcon
           title={stale.name + ' · ' + t('clientPresets.stale')}
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                const policy = stale.policy;
+                const expiryTime = presetExpiry(policy, Date.now());
+                const inboundIds = policy.inboundIds.filter((id) =>
+                  inbounds.some((i) => i.id === id),
+                );
+                apply(
+                  {
+                    ...fields.parse(policy),
+                    inboundIds,
+                    expiryTime:
+                      policy.start === 'fixed' && expiryTime <= Date.now() ? 0 : expiryTime,
+                  },
+                  policy.prefix,
+                  policy.suffix,
+                );
+                setRejected(undefined);
+                setId(stale.id);
+                setAppliedExpiry(expiryTime);
+              }}
+            >
+              {t('clientPresets.edit')}
+            </Button>
+          }
           closable
           onClose={() => setRejected(undefined)}
         />
@@ -272,12 +303,14 @@ export default function ClientPresets({
             </Flex>
             <Flex gap={8}>
               <Input
+                maxLength={Math.max(0, 96 - draft.policy.suffix.length)}
                 value={draft.policy.prefix}
                 aria-label={t('pages.clients.prefix')}
                 placeholder={t('pages.clients.prefix')}
                 onChange={(e) => edit({ prefix: e.target.value })}
               />
               <Input
+                maxLength={Math.max(0, 96 - draft.policy.prefix.length)}
                 value={draft.policy.suffix}
                 aria-label={t('pages.clients.postfix')}
                 placeholder={t('pages.clients.postfix')}

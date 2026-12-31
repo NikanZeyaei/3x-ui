@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -20,7 +21,7 @@ func validatePreset(p *model.ClientPreset) error {
 	if strings.IndexFunc(v.Prefix+v.Suffix, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
 		return errors.New("client naming patterns cannot contain whitespace or control characters")
 	}
-	if p.Name == "" || len(p.Name) > 128 || len(v.Group) > 128 || len(v.Prefix)+len(v.Suffix) > 96 || strings.ContainsAny(v.Prefix+v.Suffix, "/\\?#\r\n\x00") || len(v.InboundIDs) == 0 || len(v.InboundIDs) > 1000 {
+	if p.Name == "" || utf8.RuneCountInString(p.Name) > 64 || len(v.Group) > 128 || utf8.RuneCountInString(v.Prefix+v.Suffix) > 96 || strings.ContainsAny(v.Prefix+v.Suffix, "/\\?#\r\n\x00") || len(v.InboundIDs) == 0 || len(v.InboundIDs) > 1000 {
 		return errors.New("check preset name, naming pattern and inbound selection")
 	}
 	if v.TotalGB < 0 || v.TotalGB > 8388607 || v.LimitIP < 0 || v.LimitHWID < 0 || v.Reset < 0 || v.Reset > 36500 || v.ResetMax < 0 || v.ResetDay < 0 || v.ResetDay > 31 || v.ResetWeekday < 0 || v.ResetWeekday > 7 || v.TrafficResetDay < 1 || v.TrafficResetDay > 31 || (v.Reset > 0 && (v.ResetDay > 0 || v.ResetWeekday > 0)) || (v.ResetDay > 0 && v.ResetWeekday > 0) || !slices.Contains([]string{"never", "hourly", "daily", "weekly", "monthly"}, v.TrafficReset) || !slices.Contains([]string{"", "xtls-rprx-vision", "xtls-rprx-vision-udp443"}, v.Flow) {
@@ -65,7 +66,7 @@ func (a *ClientController) registerClientPresets(g *gin.RouterGroup) {
 		}
 		db := database.GetDB().WithContext(c)
 		var n int64
-		if err := db.Model(&model.Inbound{}).Where("id IN ?", p.Policy.InboundIDs).Count(&n).Error; err != nil || int(n) != len(p.Policy.InboundIDs) {
+		if err := db.Model(&model.Inbound{}).Where("id IN ? AND protocol IN ?", p.Policy.InboundIDs, []model.Protocol{model.VMESS, model.VLESS, model.Shadowsocks, model.Trojan, model.Hysteria, model.TUIC, model.MTProto, model.WireGuard, model.AmneziaWG, model.MASQUE}).Count(&n).Error; err != nil || int(n) != len(p.Policy.InboundIDs) {
 			jsonObj(c, nil, errors.New("select distinct existing inbounds"))
 			return
 		}

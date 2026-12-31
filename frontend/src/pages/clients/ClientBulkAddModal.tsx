@@ -45,6 +45,21 @@ const MULTI_CLIENT_PROTOCOLS = new Set([
   'masque',
 ]);
 
+export function presetNaming(
+  v: Pick<ClientBulkAddFormValues, 'emailMethod' | 'quantity' | 'firstNum'>,
+  prefix: string,
+  suffix: string,
+) {
+  if (!prefix && !suffix) return {};
+  const ranged = v.emailMethod > 1;
+  const emailMethod = ranged ? (v.emailMethod === 4 ? 4 : suffix ? 3 : 2) : suffix ? 3 : 1;
+  return {
+    emailMethod,
+    emailPrefix: prefix,
+    emailPostfix: suffix,
+    ...(!ranged && suffix ? { lastNum: v.firstNum + v.quantity - 1 } : {}),
+  };
+}
 const EMPTY: ClientBulkAddFormValues = {
   emailMethod: 0,
   firstNum: 1,
@@ -253,6 +268,7 @@ export default function ClientBulkAddModal({
       {messageContextHolder}
       <Modal
         open={open}
+        destroyOnHidden
         title={t('pages.clients.bulk')}
         okText={t('create')}
         cancelText={t('close')}
@@ -270,7 +286,7 @@ export default function ClientBulkAddModal({
             wrapperCol={{ sm: { span: 14 } }}
           >
             <ClientPresets
-              inbounds={inbounds}
+              inbounds={inboundOptions.map((o) => ({ id: o.value }))}
               read={() => methods.getValues()}
               apply={(policy, prefix, suffix) => {
                 const v = methods.getValues();
@@ -278,9 +294,7 @@ export default function ClientBulkAddModal({
                 methods.reset({
                   ...v,
                   ...policy,
-                  emailMethod: suffix ? 3 : prefix ? 1 : 0,
-                  emailPrefix: prefix,
-                  emailPostfix: suffix,
+                  ...presetNaming(v, prefix, suffix),
                 });
               }}
             />

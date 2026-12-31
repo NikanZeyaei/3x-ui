@@ -16,7 +16,10 @@ import (
 
 func TestClientPresetRoundTrip(t *testing.T) {
 	dbtest.InitDB(t, filepath.Join(t.TempDir(), "x.db"))
-	if err := database.GetDB().Create(&model.Inbound{Id: 1, Tag: "sample"}).Error; err != nil {
+	if err := database.GetDB().Create(&model.Inbound{Id: 1, Protocol: model.VLESS, Tag: "sample"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := database.GetDB().Create(&model.Inbound{Id: 2, Tag: "unsupported", Protocol: "http", Port: 5421}).Error; err != nil {
 		t.Fatal(err)
 	}
 	r := gin.New()
@@ -36,8 +39,10 @@ func TestClientPresetRoundTrip(t *testing.T) {
 	call("POST", "/presets", body, false)
 	call("POST", "/presets", strings.Replace(body, "[1]", "[42]", 1), false)
 	call("POST", "/presets", strings.ReplaceAll(strings.Replace(body, "Trial", "Invalid", 1), `"days":1`, `"days":1,"prefix":"bad name"`), false)
+	call("POST", "/presets", strings.Replace(strings.Replace(body, "[1]", "[2]", 1), "Trial", "Bad", 1), false)
+	call("POST", "/presets", strings.Replace(body, `"name":"Trial"`, `"id":1,"name":"Trial 2"`, 1), true)
 	got := call("GET", "/presets", "", true)
-	if !strings.Contains(got, "Trial") || strings.Contains(got, "NEVER_SAVE") {
+	if !strings.Contains(got, "Trial 2") || strings.Contains(got, "NEVER_SAVE") {
 		t.Fatal(got)
 	}
 	call("POST", "/presets/delete", `{"id":1}`, true)

@@ -1007,7 +1007,7 @@ export default function ClientFormModal({
           <Form className="compact-form" layout="vertical">
             {!isEdit && (
               <ClientPresets
-                inbounds={inbounds}
+                inbounds={inboundOptions.map((o) => ({ id: o.value }))}
                 read={() => {
                   const v = methods.getValues();
                   return {
