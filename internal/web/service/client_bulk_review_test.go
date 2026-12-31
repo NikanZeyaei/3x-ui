@@ -69,3 +69,19 @@ func TestBulkReviewSafety(t *testing.T) {
 		t.Fatal("conflicting modes")
 	}
 }
+
+func TestBulkReviewCountsCrossPanelUsage(t *testing.T) {
+	setupBulkDB(t)
+	db := database.GetDB()
+	if err := db.Create(&model.ClientGlobalTraffic{MasterGuid: "master", Email: "remote", Down: 5000}).Error; err != nil {
+		t.Fatal(err)
+	}
+	used, err := reviewUsage(db, []string{"remote"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cap := int64(4000)
+	if row := reviewRow(&model.ClientRecord{Email: "remote"}, BulkReviewPatch{Total: &cap}, used["remote"], 0); row.Status != "overQuota" {
+		t.Fatal(row, used)
+	}
+}

@@ -59,6 +59,7 @@ export default function ClientBulkAdjustModal({
   const { t } = useTranslation();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [submitting, setSubmitting] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
   const [mode, setMode] = useState(reviewTarget ? 'review' : 'adjust');
   const methods = useForm<ClientBulkAdjustFormValues & ExternalLinksFormValues>({
     defaultValues: EMPTY,
@@ -142,7 +143,9 @@ export default function ClientBulkAdjustModal({
         cancelText={t('cancel')}
         confirmLoading={submitting}
         onOk={handleOk}
-        onCancel={() => onOpenChange(false)}
+        closable={!reviewBusy}
+        keyboard={!reviewBusy}
+        onCancel={() => !reviewBusy && onOpenChange(false)}
         destroyOnHidden
         afterClose={() => setMode(reviewTarget ? 'review' : 'adjust')}
         footer={mode === 'review' ? null : undefined}
@@ -153,7 +156,9 @@ export default function ClientBulkAdjustModal({
             <Tabs
               className="client-bulk-adjust-tabs"
               activeKey={mode}
-              onChange={setMode}
+              onChange={(value) => {
+                if (!reviewBusy && !submitting) setMode(value);
+              }}
               items={[
                 ...(reviewTarget
                   ? [
@@ -163,6 +168,7 @@ export default function ClientBulkAdjustModal({
                         children: (
                           <BulkReview
                             target={reviewTarget}
+                            onBusy={setReviewBusy}
                             done={() => onReviewed?.()}
                             close={() => onOpenChange(false)}
                           />

@@ -1,6 +1,8 @@
 package service
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -9,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
@@ -49,7 +53,13 @@ type BulkReviewResult struct {
 
 func (p BulkReviewPatch) validate() error {
 	const maxBytes = 1<<53 - 1
-	if (p.Total != nil && (p.AddBytes != 0 || *p.Total < 0 || *p.Total > maxBytes)) || (p.Expiry != nil && (p.AddDays != 0 || *p.Expiry < 0 || *p.Expiry > 253402300799999)) || p.AddDays > 36500 || p.AddDays < -36500 || p.AddBytes > maxBytes || p.AddBytes < -maxBytes || (p.Devices != nil && (*p.Devices < 0 || *p.Devices > 1000000)) || (p.Group != nil && (len(*p.Group) > 128 || strings.ContainsAny(*p.Group, "\r\n\x00"))) || (p.Renewal != nil && (*p.Renewal < 0 || *p.Renewal > 36500)) || p == (BulkReviewPatch{}) {
+	if (p.Total != nil && (p.AddBytes != 0 || *p.Total < 0 || *p.Total > maxBytes)) ||
+		(p.Expiry != nil && (p.AddDays != 0 || *p.Expiry < 0 || *p.Expiry > 253402300799999)) ||
+		p.AddDays > 36500 || p.AddDays < -36500 || p.AddBytes > maxBytes || p.AddBytes < -maxBytes ||
+		(p.Devices != nil && (*p.Devices < 0 || *p.Devices > 1000000)) ||
+		(p.Group != nil && (len(*p.Group) > 128 || strings.ContainsAny(*p.Group, "\r\n\x00"))) ||
+		(p.Renewal != nil && (*p.Renewal < 0 || *p.Renewal > 36500)) ||
+		p == (BulkReviewPatch{}) {
 		return errors.New("invalid or empty bulk edit")
 	}
 	return nil
@@ -75,7 +85,7 @@ func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkRe
 			delta = -delta
 		}
 		v.Expiry += delta
-		if b.Expiry == 0 || (b.Expiry < 0 && v.Expiry >= 0) || (b.Expiry > 0 && v.Expiry <= 0) {
+		if b.Expiry > 253402300799999 || b.Expiry < -253402300799999 || v.Expiry > 253402300799999 || b.Expiry == 0 || (b.Expiry < 0 && v.Expiry >= 0) || (b.Expiry > 0 && v.Expiry <= 0) {
 			row.Status = "incompatible"
 			return row
 		}
@@ -103,6 +113,47 @@ func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkRe
 }
 
 var bulkReviewWriter sync.Mutex
+var bulkReviewKey = sync.OnceValue(func() []byte {
+	key := make([]byte, 32)
+	rand.Read(key)
+	return key
+})
+
+// A remote host can already have used more than the local counter. Check even
+// currently unlimited accounts and clients whose old quota is exhausted.
+func reviewUsage(db *gorm.DB, emails []string) (map[string]int64, error) {
+	used := make(map[string]int64, len(emails))
+	for _, batch := range chunkStrings(emails, sqlInChunk) {
+		var counters []xray.ClientTraffic
+		if err := db.Select("email", "up", "down").Where("email IN ?", batch).Find(&counters).Error; err != nil {
+			return nil, err
+		}
+		rows := make([]xray.ClientTraffic, len(batch))
+		ptrs := make([]*xray.ClientTraffic, len(batch))
+
+		byEmail := make(map[string]*xray.ClientTraffic, len(batch))
+		for i, email := range batch {
+			rows[i] = xray.ClientTraffic{Email: email, Total: 1<<53 - 1}
+			ptrs[i] = &rows[i]
+			byEmail[email] = ptrs[i]
+		}
+		for _, r := range counters {
+			if row := byEmail[r.Email]; row != nil {
+				row.Up, row.Down = r.Up, r.Down
+			}
+		}
+		if err := applyFreshGlobalTraffic(db, ptrs, globalTrafficFreshSince(db.NowFunc())); err != nil {
+			return nil, err
+		}
+		if err := overlayNodeUsage(db, rows); err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			used[r.Email] = clampedTrafficAdd(r.Up, r.Down)
+		}
+	}
+	return used, nil
+}
 
 // Recompute the entire review on apply, including the group membership and
 // safety checks. Ordinary usage changes only stale the preview if a cap is crossed.
@@ -123,28 +174,35 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 		bulkReviewWriter.Lock()
 		defer bulkReviewWriter.Unlock()
 	}
+	end, ok := BeginDatabaseWork()
+	if !ok {
+		return out, false, ErrDatabaseRestoring
+	}
+	defer end()
+	generation := database.ConnectionGeneration()
+	if scope != nil && scope.deleteGeneration != generation {
+		return out, false, errGroupSelectionStale
+	}
 	db := database.GetDB()
 	records, err := scope.records(db, emails, false)
 	if err != nil {
 		return out, false, err
 	}
-	used := map[string]int64{}
-	for _, batch := range chunkStrings(emails, sqlInChunk) {
-		var rows []xray.ClientTraffic
-		if err := db.Select("email", "up", "down").Where("email IN ?", batch).Find(&rows).Error; err != nil {
-			return out, false, err
-		}
-		for _, r := range rows {
-			used[r.Email] = r.Up + r.Down
-		}
+	used, err := reviewUsage(db, emails)
+	if err != nil {
+		return out, false, err
 	}
 	now := time.Now().UnixMilli()
 	if token == "" {
 		until = now + 300000
 	}
 	out.Until = until
-	h := sha256.New()
+	h := hmac.New(sha256.New, bulkReviewKey())
 	enc := json.NewEncoder(h)
+	_ = enc.Encode(generation)
+	if scope != nil {
+		_ = enc.Encode(scope.group)
+	}
 	_ = enc.Encode(patch)
 	_ = enc.Encode(until)
 	for _, email := range emails {
@@ -161,7 +219,7 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 	if token == "" {
 		return out, false, nil
 	}
-	if until < now || until > now+300000 || token != out.Token {
+	if until < now || until > now+300000 || !hmac.Equal([]byte(token), []byte(out.Token)) {
 		return BulkReviewResult{}, false, errors.New("preview expired or selection changed, preview again")
 	}
 	// Use the normal per-client update path for protocol validation, node
@@ -174,6 +232,21 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 		r := records[row.Email]
 		fresh, err := s.GetByID(r.Id)
 		if err != nil || fresh.SnapshotRevision != r.SnapshotRevision || fresh.UpdatedAt != r.UpdatedAt || fresh.Email != row.Email || fresh.Group != r.Group {
+			out.Rows[i].Status = "stale"
+			continue
+		}
+		if row.After.Total > 0 && row.Before.Total != row.After.Total {
+			current, err := reviewUsage(db, []string{row.Email})
+			if err != nil {
+				out.Rows[i].Status = "failed"
+				continue
+			}
+			if current[row.Email] >= row.After.Total {
+				out.Rows[i].Status = "overQuota"
+				continue
+			}
+		}
+		if reviewRow(fresh, patch, 0, db.NowFunc().UnixMilli()) != row {
 			out.Rows[i].Status = "stale"
 			continue
 		}

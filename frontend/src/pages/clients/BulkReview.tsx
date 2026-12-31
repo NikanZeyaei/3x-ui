@@ -38,10 +38,12 @@ type Mode = 'keep' | 'add' | 'set' | 'clear';
 export type ReviewTarget = { emails: string[] } | GroupBulkScope;
 export default function BulkReview({
   target,
+  onBusy,
   done,
   close,
 }: {
   target: ReviewTarget;
+  onBusy?: (busy: boolean) => void;
   done: () => void;
   close: () => void;
 }) {
@@ -78,6 +80,7 @@ export default function BulkReview({
   const changed = rows.filter((row) => row.status === 'change').length;
   async function run() {
     setBusy(true);
+    onBusy?.(true);
     setError(false);
     try {
       const result = await HttpUtil.post(
@@ -101,15 +104,19 @@ export default function BulkReview({
       setPreview(undefined);
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   }
   function format(k: string, v: z.infer<typeof values>) {
     switch (k) {
       case 'total':
-        return v.total ? Number((v.total / GiB).toFixed(4)) + ' GB' : '∞';
+        return v.total ? v.total / GiB + ' GB' : '∞';
       case 'expiry':
         return v.expiry < 0
-          ? (-v.expiry / 86400000).toFixed(2) + 'd (' + t('pages.clients.delayedStart') + ')'
+          ? Number((-v.expiry / 86400000).toFixed(8)) +
+              'd (' +
+              t('pages.clients.delayedStart') +
+              ')'
           : v.expiry
             ? new Date(v.expiry).toLocaleString()
             : '∞';
@@ -223,6 +230,7 @@ export default function BulkReview({
             <Alert type="warning" title={label('pending')} />
           )}
           <Table
+            key={complete ? 'results' : 'preview'}
             size="small"
             rowKey="email"
             pagination={{ pageSize: 6, showSizeChanger: false }}
