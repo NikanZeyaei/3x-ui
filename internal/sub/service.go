@@ -279,6 +279,9 @@ func (s *SubService) prepareForRequest(host string) error {
 	if err := s.loadNodes(); err != nil {
 		return err
 	}
+	if trace := traceFrom(s.ctx); trace != nil {
+		trace.nodeWarnings(s.nodesByID)
+	}
 	s.loadRemarkSettings(settings)
 	s.subCalendarExpireInclusive = settings.CalendarExpireInclusive
 	s.calendarExpireLocation = settings.CalendarExpireLocation
@@ -736,6 +739,7 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 	var emails []string
 	var traffic xray.ClientTraffic
 	var hasEnabledClient bool
+	trace := traceFrom(s.ctx)
 	inbounds, err := s.getInboundsBySubId(subId)
 	if err != nil {
 		return nil, nil, 0, traffic, err
@@ -799,6 +803,7 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 				hasEnabledClient = true
 			}
 			if hostsClosed || s.rendered.spent() {
+				trace.filtered(inbound.Id, hostsClosed)
 				seenEmails[client.Email] = struct{}{}
 				continue
 			}
@@ -809,11 +814,15 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 					return nil, nil, 0, traffic, err
 				}
 				if closed {
+					trace.filtered(inbound.Id, true)
 					seenEmails[client.Email] = struct{}{}
 					continue
 				}
 				for _, variant := range variants {
-					render := func() string {
+					render := func() (out string) {
+						if trace != nil {
+							defer func() { trace.generated(inbound.Id, len(splitLinkLines(out))) }()
+						}
 						if variant.host != nil {
 							return s.linkFromHosts(inbound, client, variant.endpoint(s, inbound))
 						}
@@ -822,6 +831,7 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 					ordered = append(ordered, orderedSubEntry[func() string]{variant.order, render})
 				}
 			} else if effectiveEps, bound := s.selectHostEndpoints(inbound, client, "raw", hostEps); bound && len(effectiveEps) == 0 {
+				trace.filtered(inbound.Id, true)
 				seenEmails[client.Email] = struct{}{}
 				continue
 			} else if len(effectiveEps) > 0 {
@@ -836,6 +846,9 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 				return nil, nil, 0, traffic, err
 			}
 			if !s.hostsFirst && s.keepLink(link) {
+				if trace != nil {
+					trace.generated(inbound.Id, len(splitLinkLines(link)))
+				}
 				result = append(result, link)
 			}
 			if err := s.requestErr(); err != nil {
@@ -917,6 +930,9 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 	if mode, remark := s.resolveInfoNodeRemark(subId, uniqueEmails, traffic, len(result) > 0); mode != infoNodeNone {
 		dummyLink := (statusNode{remark: remark}).link()
 		if mode == infoNodeExpired || mode == infoNodeDepleted {
+			if trace != nil {
+				trace.StatusOnly = true
+			}
 			return []string{dummyLink}, emails, lastOnline, traffic, nil
 		}
 		result = append([]string{dummyLink}, result...)

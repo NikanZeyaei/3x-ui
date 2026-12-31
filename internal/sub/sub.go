@@ -682,6 +682,14 @@ func (s *Server) releaseRender() {
 
 // RenderSubscriptionDownload renders one subscription download on the active controller.
 func (s *Server) RenderSubscriptionDownload(ctx context.Context, subID, format string, target SubscriptionDownloadTarget) (string, error) {
+	return s.withRenderer(ctx, func(renderCtx context.Context, ctrl *SUBController) (string, error) {
+		return ctrl.renderSubscriptionDownload(renderCtx, subID, format, target)
+	})
+}
+
+// withRenderer admits one short-lived operation against the active controller,
+// cancelling it on shutdown and deferring controller cleanup until it returns.
+func (s *Server) withRenderer(ctx context.Context, render func(context.Context, *SUBController) (string, error)) (string, error) {
 	if s == nil {
 		return "", ErrSubscriptionUnavailable
 	}
@@ -711,7 +719,7 @@ func (s *Server) RenderSubscriptionDownload(ctx context.Context, subID, format s
 	stop := context.AfterFunc(serverCtx, cancel)
 	defer stop()
 
-	content, err := ctrl.renderSubscriptionDownload(renderCtx, subID, format, target)
+	content, err := render(renderCtx, ctrl)
 	if err != nil {
 		if serverCtx.Err() != nil {
 			return "", ErrSubscriptionUnavailable

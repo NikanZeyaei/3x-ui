@@ -18,6 +18,7 @@ type subscriptionFetchCursors struct {
 }
 
 type subscriptionFetchObservation struct {
+	format     string
 	key        [sha256.Size]byte
 	generation uint64
 	after      int

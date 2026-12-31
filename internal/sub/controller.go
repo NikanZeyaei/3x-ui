@@ -65,6 +65,7 @@ type cachedSubTemplate struct {
 // SUBController handles HTTP requests for subscription links and JSON configurations.
 type SUBController struct {
 	fetchCursors        subscriptionFetchCursors
+	history             diagnosticHistory
 	subTitle            string
 	subSupportUrl       string
 	subProfileMode      string
@@ -346,6 +347,7 @@ func defaultSUBControllerConfig() subControllerConfig {
 
 // Close unhooks the controller's settings cache from panel mutations.
 func (a *SUBController) Close() {
+	a.history.close()
 	a.releaseSettingsCache()
 }
 
@@ -647,6 +649,7 @@ func (a *SUBController) subs(c *gin.Context) {
 		}
 
 		c.String(200, a.encodeStandardBody(result.String()))
+		observation.format = standardFormat(a.subEncrypt, loon)
 		a.recordSubscriptionFetch(c, subReq.fetchObservation)
 	}
 }
@@ -692,6 +695,7 @@ func (a *SUBController) recordSubscriptionFetch(c *gin.Context, observation *sub
 	if c.Request == nil || observation == nil || c.Request.Method != http.MethodGet || c.Writer.Status() != http.StatusOK {
 		return
 	}
+	a.history.record(observation, c.GetHeader("User-Agent"), time.Now())
 	last := service.QueueSubscriptionFetch(c.Request.Context(), observation.generation, observation.identities, time.Now().UnixMilli(), observation.omitted)
 	if observation.omitted > 0 && last > 0 {
 		a.fetchCursors.advance(observation, last)
@@ -1057,6 +1061,7 @@ func (a *SUBController) serveJsonBody(c *gin.Context, alwaysReturnArray bool, co
 		c.Writer.Header().Set("Content-Disposition", `attachment; filename="subscription.json"`)
 	}
 
+	observation.format = "JSON"
 	c.Data(200, contentType, []byte(jsonSub))
 	a.recordSubscriptionFetch(c, observation)
 	return true
@@ -1131,6 +1136,10 @@ func (a *SUBController) serveClashBody(c *gin.Context, rawDownload bool, legacy 
 	} else if metadata.Title != "" {
 		// Clash clients commonly use Content-Disposition to choose the imported profile name.
 		c.Writer.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename*=UTF-8''%s`, url.PathEscape(metadata.Title)))
+	}
+	observation.format = "Clash"
+	if legacy {
+		observation.format = "Clash legacy"
 	}
 	c.Data(200, "application/yaml; charset=utf-8", []byte(clashSub))
 	a.recordSubscriptionFetch(c, observation)

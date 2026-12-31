@@ -50,6 +50,7 @@ func (s *SubJsonService) budgetedConfig(subReq *SubService, inbound *model.Inbou
 			return configs[:i]
 		}
 	}
+	traceFrom(subReq.ctx).generated(inbound.Id, len(configs))
 	return configs
 }
 
@@ -66,5 +67,6 @@ func (s *SubClashService) budgetedProxies(subReq *SubService, inbound *model.Inb
 			return proxies[:i]
 		}
 	}
+	traceFrom(subReq.ctx).generated(inbound.Id, len(proxies))
 	return proxies
 }

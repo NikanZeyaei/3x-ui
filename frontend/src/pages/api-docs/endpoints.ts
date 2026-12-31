@@ -2799,6 +2799,13 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'POST',
+        path: '/panel/api/clients/subscription/diagnostics',
+        summary:
+          'Inspect subscription history or simulate a standard URL request. The id is a client record ID. Actions are history, enable, clear, disable, and preview. Preview requires userAgent and returns only counts, app matching rules, device policy, and inbound decisions. Recording applies to the shared subscription for 24 hours or until restart and keeps the most recent 20 successful body requests in memory. Disable removes all records immediately.',
+        body: JSON.stringify({ id: 1, action: 'preview', userAgent: 'Mihomo/1.19.0' }),
+      },
+      {
+        method: 'POST',
         path: '/panel/api/clients/happLink/:id',
         summary:
           'Generate a fresh Happ crypt5 link locally from the current client subscription URL when Happ link generation is enabled. The panel applies a resource limit of 8192 UTF-8 bytes to the source URL; this is not a Happ client maximum. Longer sources return success: false with msg: happ_source_too_long and obj: null. The source URL is not sent to a generation provider, and the result is not stored or reused.',

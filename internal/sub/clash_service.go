@@ -52,6 +52,7 @@ func (s *SubClashService) getClashForRequest(ctx context.Context, subId, host, a
 	if err != nil {
 		return "", "", err
 	}
+	trace := traceFrom(ctx)
 	subReq.fetchObservation = observation
 	subReq.wireguardDevice = wireguardDevice
 	subReq.subscriptionBody = true
@@ -121,6 +122,7 @@ func (s *SubClashService) getClashForRequest(ctx context.Context, subId, host, a
 			}
 			seenEmails[client.Email] = struct{}{}
 			if hostsClosed {
+				trace.filtered(inbound.Id, true)
 				hasBoundClosed = true
 				continue
 			}
@@ -129,6 +131,7 @@ func (s *SubClashService) getClashForRequest(ctx context.Context, subId, host, a
 				if err := subReq.requestErr(); err != nil {
 					return "", "", err
 				}
+				trace.filtered(inbound.Id, closed)
 				hasBoundClosed = hasBoundClosed || closed
 				for _, variant := range variants {
 					render := func() []map[string]any {
@@ -144,6 +147,7 @@ func (s *SubClashService) getClashForRequest(ctx context.Context, subId, host, a
 					return "", "", err
 				}
 				if len(effectiveEps) == 0 {
+					trace.filtered(inbound.Id, true)
 					hasBoundClosed = true
 					continue
 				}
@@ -237,12 +241,18 @@ func (s *SubClashService) getClashForRequest(ctx context.Context, subId, host, a
 	if mode, remark := subReq.resolveInfoNodeRemark(subId, emails, traffic, len(proxies) > 0); mode != infoNodeNone {
 		dummyProxy := (statusNode{remark: remark}).clashProxy()
 		if mode == infoNodeExpired || mode == infoNodeDepleted {
+			if trace != nil {
+				trace.StatusOnly = true
+			}
 			proxies = []map[string]any{dummyProxy}
 		} else {
 			proxies = append([]map[string]any{dummyProxy}, proxies...)
 		}
 	}
 
+	if trace != nil {
+		trace.Entries = len(proxies)
+	}
 	if len(proxies) == 0 {
 		return "", header, subReq.requestErr()
 	}

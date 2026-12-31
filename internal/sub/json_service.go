@@ -177,6 +177,7 @@ func (s *SubJsonService) getJSONForRequest(ctx context.Context, subId, host, adv
 	if err != nil {
 		return "", "", err
 	}
+	trace := traceFrom(ctx)
 	subReq.fetchObservation = observation
 	if len(wireguardDevice) > 0 {
 		subReq.wireguardDevice = wireguardDevice[0]
@@ -272,6 +273,7 @@ func (s *SubJsonService) getJSONForRequest(ctx context.Context, subId, host, adv
 			}
 			seenEmails[client.Email] = struct{}{}
 			if hostsClosed {
+				trace.filtered(inbound.Id, true)
 				hasBoundClosed = true
 				continue
 			}
@@ -280,6 +282,7 @@ func (s *SubJsonService) getJSONForRequest(ctx context.Context, subId, host, adv
 				if err := subReq.requestErr(); err != nil {
 					return "", "", err
 				}
+				trace.filtered(inbound.Id, closed)
 				hasBoundClosed = hasBoundClosed || (closed && !hiddenMember)
 				for _, variant := range variants {
 					render := func() subConfigEntry {
@@ -305,6 +308,7 @@ func (s *SubJsonService) getJSONForRequest(ctx context.Context, subId, host, adv
 					return "", "", err
 				}
 				if len(effectiveEps) == 0 {
+					trace.filtered(inbound.Id, true)
 					hasBoundClosed = hasBoundClosed || !hiddenMember
 					continue
 				}
@@ -449,12 +453,18 @@ func (s *SubJsonService) getJSONForRequest(ctx context.Context, subId, host, adv
 	if mode, remark := subReq.resolveInfoNodeRemark(subId, emails, traffic, len(configArray) > 0); mode != infoNodeNone {
 		dummyConfig := s.genStatusNodeConfig(statusNode{remark: remark})
 		if mode == infoNodeExpired || mode == infoNodeDepleted {
+			if trace != nil {
+				trace.StatusOnly = true
+			}
 			configArray = []json_util.RawMessage{dummyConfig}
 		} else {
 			configArray = append([]json_util.RawMessage{dummyConfig}, configArray...)
 		}
 	}
 
+	if trace != nil {
+		trace.Entries = len(configArray)
+	}
 	if len(configArray) == 0 {
 		return "", header, subReq.requestErr()
 	}
