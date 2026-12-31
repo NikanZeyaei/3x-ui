@@ -42,7 +42,7 @@ type diagnosticHistory struct {
 
 // Only retain a known application label and short numeric release. A client
 // can send arbitrary strings in its User-Agent, including credentials.
-var appPattern = regexp.MustCompile(`(?i)^(v2rayNG|v2rayN|Streisand|Hiddify|NekoBox|Happ|Shadowrocket|Loon|Incy|Mihomo|Clash(?:Meta)?|FlClash|ClashVerge|sing-box|curl|Wget|v2box|v2rayTun)(?:[/ ]v?([0-9]{1,4}(?:\.[0-9]{1,4}){0,3}))?(?:$|[ /(;_-])`)
+var appPattern = regexp.MustCompile(`(?i)^(v2rayNG|v2rayN|Streisand|HiddifyNext|Hiddify|NekoBox|Happ|Shadowrocket|Loon|Incy|Mihomo|Clash[- ]?Verge|Clash(?:Meta)?|FlClash|sing-box|curl|Wget|v2box|v2rayTun)(?:[/ ]v?([0-9]{1,4}(?:\.[0-9]{1,4}){0,3}))?(?:$|[ /(;_-])`)
 
 func parseRefresh(ua, format string, now time.Time) Refresh {
 	r := Refresh{At: now.UnixMilli(), App: "Other", Format: format}

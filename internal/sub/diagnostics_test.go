@@ -113,6 +113,15 @@ func TestDiagnosticsPreviewAndFetch(t *testing.T) {
 			t.Fatalf("%s: %s, leaks %d", ua, b, leaks)
 		}
 	}
+	a.subJsonService.routingRules = "https://example.invalid/remote-routing.json"
+	if p := call("preview", "Happ/4.0").Preview; p.RemoteSkipped != 1 || p.Format != "JSON" {
+		t.Fatal(p)
+	}
+	a.subIncyEnableRouting = true
+	a.subIncyRoutingRules = "https://example.invalid/routing"
+	if p := call("preview", "Incy/1.0").Preview; p.RemoteSkipped != 1 {
+		t.Fatal(p)
+	}
 	for _, method := range []string{"HEAD", "GET"} {
 		req := httptest.NewRequest(method, "http://panel.example/sub/"+subID, nil)
 		req.Header.Set("User-Agent", "Mihomo/1.19 (secret)")
@@ -160,5 +169,13 @@ func TestDiagnosticsIgnoresEarlierInFlightFetch(t *testing.T) {
 	got, _ := h.access("test", "history", 1, now)
 	if len(got.Rows) != 1 {
 		t.Fatal(got)
+	}
+}
+
+func TestDiagnosticsAppVariants(t *testing.T) {
+	for _, ua := range []string{"Clash-Verge/1.7", "Clash Verge/1.7", "HiddifyNext/1.7", "sing-box 1.7"} {
+		if r := parseRefresh(ua, "JSON", time.Now()); r.App == "Other" || r.Version != "1.7" {
+			t.Fatal(ua, r)
+		}
 	}
 }

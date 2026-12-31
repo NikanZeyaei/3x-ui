@@ -17,6 +17,7 @@ import (
 // Resolve the current client server-side before any history mutation.
 func (a *ClientController) subscriptionDiagnostics(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8192)
 	var req struct {
 		ID        int    `form:"id" json:"id" binding:"required,gt=0"`
 		Action    string `form:"action" json:"action" binding:"required,oneof=history enable disable clear preview"`
@@ -26,6 +27,7 @@ func (a *ClientController) subscriptionDiagnostics(c *gin.Context) {
 		pureJsonMsg(c, http.StatusBadRequest, false, "Invalid diagnostic request")
 		return
 	}
+	req.UserAgent = strings.TrimSpace(req.UserAgent)
 	ctx, cancel := context.WithTimeout(c.Request.Context(), sub.SubscriptionDownloadTimeout)
 	defer cancel()
 	server, ok := global.GetSubServer().(*sub.Server)

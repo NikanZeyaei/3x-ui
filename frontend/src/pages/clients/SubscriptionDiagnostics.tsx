@@ -65,6 +65,7 @@ export default function SubscriptionDiagnostics({
   const { t } = useTranslation();
   const reasons: Record<string, string> = {
     hosts: t('subscriptionDiagnostics.hosts'),
+    clientDisabled: t('disabled'),
     disabled: t('subscriptionDiagnostics.disabled'),
     hidden: t('subscriptionDiagnostics.hidden'),
     unsupported: t('subscriptionDiagnostics.unsupported'),
@@ -214,7 +215,7 @@ export default function SubscriptionDiagnostics({
                   {preview.rules.map((rule) => rules[rule]).join(' → ')}
                 </Typography.Text>
               </Flex>
-              {userAgent.toLowerCase().startsWith('sing-box/') && (
+              {/^sing-box($|[/ ])/i.test(userAgent) && (
                 <Alert showIcon type="warning" title={t('subscriptionDiagnostics.singBox')} />
               )}
               {!preview.enabled && (

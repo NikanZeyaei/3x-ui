@@ -735,7 +735,7 @@ func (s *SubService) resolveInfoNodeRemark(subId string, uniqueEmails []string, 
 
 func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.ClientTraffic, error) {
 	var result []string
-	var ordered []orderedSubEntry[func() string]
+	var ordered []orderedSubEntry[func() (int, string)]
 	var emails []string
 	var traffic xray.ClientTraffic
 	var hasEnabledClient bool
@@ -819,16 +819,13 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 					continue
 				}
 				for _, variant := range variants {
-					render := func() (out string) {
-						if trace != nil {
-							defer func() { trace.generated(inbound.Id, len(splitLinkLines(out))) }()
-						}
+					render := func() (int, string) {
 						if variant.host != nil {
-							return s.linkFromHosts(inbound, client, variant.endpoint(s, inbound))
+							return inbound.Id, s.linkFromHosts(inbound, client, variant.endpoint(s, inbound))
 						}
-						return s.GetLink(inbound, client.Email)
+						return inbound.Id, s.GetLink(inbound, client.Email)
 					}
-					ordered = append(ordered, orderedSubEntry[func() string]{variant.order, render})
+					ordered = append(ordered, orderedSubEntry[func() (int, string)]{variant.order, render})
 				}
 			} else if effectiveEps, bound := s.selectHostEndpoints(inbound, client, "raw", hostEps); bound && len(effectiveEps) == 0 {
 				trace.filtered(inbound.Id, true)
@@ -866,7 +863,10 @@ func (s *SubService) getSubs(subId string) ([]string, []string, int64, xray.Clie
 			if s.rendered.spent() {
 				break
 			}
-			if link := render(); s.keepLink(link) {
+			if id, link := render(); s.keepLink(link) {
+				if trace != nil {
+					trace.generated(id, len(splitLinkLines(link)))
+				}
 				result = append(result, link)
 			}
 			if err := s.requestErr(); err != nil {

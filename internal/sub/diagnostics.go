@@ -7,6 +7,7 @@ import (
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
@@ -149,12 +150,22 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 	if err != nil {
 		return nil, err
 	}
+	var active []int
+	if err := database.GetDB().WithContext(ctx).Table("client_inbounds ci").Joins("JOIN clients c ON c.id=ci.client_id").Where("c.sub_id=? AND c.enable=?", subID, true).Distinct().Pluck("ci.inbound_id", &active).Error; err != nil {
+		return nil, err
+	}
+	enabled := map[int]bool{}
+	for _, id := range active {
+		enabled[id] = true
+	}
 	for _, in := range attached {
 		row := &InboundPreview{nodeID: in.NodeID, ID: in.Id, Protocol: in.Protocol, Reason: "unsupported"}
 		if !in.Enable {
 			row.Reason = "disabled"
 		} else if in.ExcludeFromSub {
 			row.Reason = "hidden"
+		} else if !enabled[in.Id] {
+			row.Reason = "clientDisabled"
 		}
 		p.Inbounds = append(p.Inbounds, row)
 		p.byID[in.Id] = row
@@ -178,7 +189,7 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 	}
 	if !loon && shouldAutoServeClash(a.subClashAutoDetect, a.clashEnabled, false, ua, a.clashUserAgent) {
 		p.Rules = append(p.Rules, "clash")
-		_, _, found, err := a.renderClashBody(ctx, subID, host, advertised, "", false, nil, true)
+		_, _, found, err := a.renderClashBody(ctx, subID, host, advertised, "", false, nil, false)
 		if err != nil {
 			return nil, err
 		}
@@ -190,7 +201,7 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 	}
 	if !loon && shouldAutoServeJson(a.jsonAutoDetect, a.jsonEnabled, false, ua, a.jsonUserAgent) {
 		p.Rules = append(p.Rules, "json")
-		_, _, found, err := a.renderJsonBody(ctx, subID, host, advertised, "", true, nil, true)
+		_, _, found, err := a.renderJsonBody(ctx, subID, host, advertised, "", true, nil, false)
 		if err != nil {
 			return nil, err
 		}
@@ -205,11 +216,16 @@ func (a *SUBController) preview(ctx context.Context, subID, ua string, target Su
 	} else {
 		p.Rules = append(p.Rules, "default")
 	}
-	raw, _, _, found, err := a.renderStandardBody(ctx, subID, host, advertised, ua, "", loon, nil, true)
+	raw, _, _, found, err := a.renderStandardBody(ctx, subID, host, advertised, ua, "", loon, nil, false)
 	if err != nil {
 		return nil, err
 	}
 	if found {
+		if !loon && IsIncyClient(ua) && a.subIncyEnableRouting {
+			if _, remote, _ := common.ParseRemoteRoutingURL(a.subIncyRoutingRules); remote {
+				p.RemoteSkipped++
+			}
+		}
 		p.Format = standardFormat(a.subEncrypt, loon)
 		p.Entries = len(splitLinkLines(strings.TrimPrefix(raw, "[Proxy]\n")))
 	} else {
