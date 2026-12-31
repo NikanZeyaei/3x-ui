@@ -31,6 +31,7 @@ type History struct {
 	Until int64     `json:"until"`
 	Rows  []Refresh `json:"rows"`
 	timer *time.Timer
+	since time.Time
 }
 
 type diagnosticHistory struct {
@@ -89,7 +90,7 @@ func (h *diagnosticHistory) access(subID, action string, generation uint64, now 
 			if h.entries == nil {
 				h.entries = make(map[[sha256.Size]byte]*History)
 			}
-			entry = &History{Until: now.Add(historyLifetime).UnixMilli()}
+			entry = &History{since: now, Until: now.Add(historyLifetime).UnixMilli()}
 			h.entries[key] = entry
 			// Expire unused subscriptions even if no more requests arrive.
 			entry.timer = time.AfterFunc(historyLifetime, func() {
@@ -109,6 +110,7 @@ func (h *diagnosticHistory) access(subID, action string, generation uint64, now 
 	case "clear":
 		if entry != nil {
 			entry.Rows = nil
+			entry.since = now
 		}
 	}
 	if entry == nil {
@@ -124,7 +126,7 @@ func (h *diagnosticHistory) record(observation *subscriptionFetchObservation, ua
 		return
 	}
 	entry := h.entries[observation.key]
-	if entry == nil {
+	if entry == nil || observation.started.Before(entry.since) {
 		return
 	}
 	if now.UnixMilli() >= entry.Until {

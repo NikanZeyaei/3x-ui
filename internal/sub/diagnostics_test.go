@@ -21,7 +21,7 @@ func TestDiagnosticsRetention(t *testing.T) {
 	now := time.Now()
 	var h diagnosticHistory
 	t.Cleanup(h.close)
-	obs := &subscriptionFetchObservation{key: subscriptionFetchKey("a"), generation: 1, format: "JSON"}
+	obs := &subscriptionFetchObservation{started: now, key: subscriptionFetchKey("a"), generation: 1, format: "JSON"}
 	h.record(obs, "v2rayNG/1.1", now)
 	get := func(action string) History {
 		got, err := h.access("a", action, 1, now)
@@ -136,5 +136,29 @@ func TestDiagnosticsNoRemoteFetch(t *testing.T) {
 	}
 	if _, _, remote, err := resolveClashRoutingSourceContext(ctx, "https://example.invalid/rules.yaml"); err != nil || !remote || p.RemoteSkipped != 2 {
 		t.Fatalf("remote %v count %d err %v", remote, p.RemoteSkipped, err)
+	}
+}
+
+func TestDiagnosticsIgnoresEarlierInFlightFetch(t *testing.T) {
+	var h diagnosticHistory
+	t.Cleanup(h.close)
+	now := time.Now()
+	obs := &subscriptionFetchObservation{started: now, key: subscriptionFetchKey("test"), generation: 1, format: "JSON"}
+	for _, action := range []string{"enable", "clear", "disable", "enable"} {
+		now = now.Add(time.Second)
+		if _, err := h.access("test", action, 1, now); err != nil {
+			t.Fatal(err)
+		}
+		h.record(obs, "v2rayNG/1.1", now)
+		got, err := h.access("test", "history", 1, now)
+		if err != nil || len(got.Rows) != 0 {
+			t.Fatalf("%s admitted an older fetch: %+v %v", action, got, err)
+		}
+		obs.started = now
+	}
+	h.record(obs, "v2rayNG/1.1", now)
+	got, _ := h.access("test", "history", 1, now)
+	if len(got.Rows) != 1 {
+		t.Fatal(got)
 	}
 }

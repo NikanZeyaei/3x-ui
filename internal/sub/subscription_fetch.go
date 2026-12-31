@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
@@ -18,6 +19,7 @@ type subscriptionFetchCursors struct {
 }
 
 type subscriptionFetchObservation struct {
+	started    time.Time
 	format     string
 	key        [sha256.Size]byte
 	generation uint64
@@ -35,7 +37,7 @@ func (c *subscriptionFetchCursors) observe(subID string) *subscriptionFetchObser
 	c.mu.Lock()
 	after := c.entries[key]
 	c.mu.Unlock()
-	return &subscriptionFetchObservation{key: key, generation: database.ConnectionGeneration(), after: after}
+	return &subscriptionFetchObservation{started: time.Now(), key: key, generation: database.ConnectionGeneration(), after: after}
 }
 
 func (c *subscriptionFetchCursors) advance(o *subscriptionFetchObservation, last int) {

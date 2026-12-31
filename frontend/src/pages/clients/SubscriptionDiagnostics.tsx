@@ -106,23 +106,28 @@ export default function SubscriptionDiagnostics({
     setBusy(action);
     setError('');
     if (action === 'preview') setPreview(undefined);
-    const response = await HttpUtil.post<Diagnostics>(
-      '/panel/api/clients/subscription/diagnostics',
-      {
-        id,
-        action,
-        ...(action === 'preview' ? { userAgent } : {}),
-      },
-      { silent: true },
-    );
-    if (generation !== current.current) return;
-    setBusy(undefined);
-    if (!response.success || !response.obj) {
-      setError(response.msg || t('somethingWentWrong'));
-      return;
+    try {
+      const response = await HttpUtil.post<Diagnostics>(
+        '/panel/api/clients/subscription/diagnostics',
+        {
+          id,
+          action,
+          ...(action === 'preview' ? { userAgent } : {}),
+        },
+        { silent: true },
+      );
+      if (generation !== current.current) return;
+      if (!response.success || !response.obj) {
+        setError(response.msg || t('somethingWentWrong'));
+        return;
+      }
+      setHistory(response.obj.history);
+      if (action === 'preview') setPreview(response.obj.preview);
+    } catch {
+      if (generation === current.current) setError(t('somethingWentWrong'));
+    } finally {
+      if (generation === current.current) setBusy(undefined);
     }
-    setHistory(response.obj.history);
-    if (action === 'preview') setPreview(response.obj.preview);
   }
 
   return (
