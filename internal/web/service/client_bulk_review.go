@@ -30,6 +30,8 @@ type BulkReviewPatch struct {
 	Renewal  *int    `json:"renewal"`
 }
 type BulkReviewValues struct {
+	Enabled  bool   `json:"enabled"`
+	ResetMax int    `json:"resetMax"`
 	Total    int64  `json:"total"`
 	Expiry   int64  `json:"expiry"`
 	Devices  int    `json:"devices"`
@@ -39,6 +41,7 @@ type BulkReviewValues struct {
 	Weekday  int    `json:"weekday"`
 }
 type BulkReviewRow struct {
+	Reason string           `json:"reason,omitempty"`
 	Email  string           `json:"email"`
 	Before BulkReviewValues `json:"before"`
 	After  BulkReviewValues `json:"after"`
@@ -65,8 +68,8 @@ func (p BulkReviewPatch) validate() error {
 	return nil
 }
 func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkReviewRow {
-	b := BulkReviewValues{r.TotalGB, r.ExpiryTime, r.LimitHwid, r.Group, r.Reset, r.ResetDay, r.ResetWeekday}
-	row := BulkReviewRow{r.Email, b, b, "change"}
+	b := BulkReviewValues{r.Enable, r.ResetMax, r.TotalGB, r.ExpiryTime, r.LimitHwid, r.Group, r.Reset, r.ResetDay, r.ResetWeekday}
+	row := BulkReviewRow{Email: r.Email, Before: b, After: b, Status: "change"}
 	v := &row.After
 	if p.Total != nil {
 		v.Total = *p.Total
@@ -84,11 +87,14 @@ func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkRe
 		if b.Expiry < 0 {
 			delta = -delta
 		}
-		v.Expiry += delta
-		if b.Expiry > 253402300799999 || b.Expiry < -253402300799999 || v.Expiry > 253402300799999 || b.Expiry == 0 || (b.Expiry < 0 && v.Expiry >= 0) || (b.Expiry > 0 && v.Expiry <= 0) {
+		const maxDelay = 36500 * 86400000
+		const maxDate = 253402300799999
+		if b.Expiry == 0 || b.Expiry > maxDate || b.Expiry < -maxDelay || b.Expiry+delta > maxDate || b.Expiry+delta < -maxDelay || (b.Expiry < 0 && b.Expiry+delta >= 0) || (b.Expiry > 0 && b.Expiry+delta <= 0) {
+			row.After = b
 			row.Status = "incompatible"
 			return row
 		}
+		v.Expiry += delta
 	}
 	if p.Devices != nil {
 		v.Devices = *p.Devices
@@ -97,6 +103,7 @@ func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkRe
 		v.Group = strings.TrimSpace(*p.Group)
 	}
 	if p.Renewal != nil {
+		v.ResetMax = 0
 		v.Interval = *p.Renewal
 		v.Day = 0
 		v.Weekday = 0
@@ -108,6 +115,21 @@ func reviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkRe
 		row.Status = "overQuota"
 	case v.Expiry != b.Expiry && v.Expiry > 0 && v.Expiry <= now:
 		row.Status = "expired"
+	}
+	return row
+}
+
+func (s *ClientService) previewReviewRow(r *model.ClientRecord, p BulkReviewPatch, used, now int64) BulkReviewRow {
+	row := reviewRow(r, p, used, now)
+	if row.Status == "change" && !r.Enable && (row.Before.Total != row.After.Total || row.Before.Expiry != row.After.Expiry) {
+		var ct xray.ClientTraffic
+		err := database.GetDB().Select("switched_off").Where("email=?", r.Email).Take(&ct).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			row.Status = "failed"
+			row.Reason = "usage"
+			return row
+		}
+		row.After.Enabled = err == nil && !ct.SwitchedOff && s.renewalReenables(r.Email, row.After.Total, row.After.Expiry)
 	}
 	return row
 }
@@ -184,6 +206,18 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 		return out, false, errGroupSelectionStale
 	}
 	db := database.GetDB()
+	if patch.Group != nil {
+		name := strings.TrimSpace(*patch.Group)
+		if name != "" {
+			var group model.ClientGroup
+			if err := db.Where("LOWER(name) = LOWER(?)", name).Order("id").First(&group).Error; err == nil {
+				name = group.Name
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return out, false, err
+			}
+		}
+		patch.Group = &name
+	}
 	records, err := scope.records(db, emails, false)
 	if err != nil {
 		return out, false, err
@@ -211,7 +245,7 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 			return out, false, errors.New("selection changed, refresh clients")
 		}
 		_ = enc.Encode([]any{r.Id, r.SnapshotRevision, r.UpdatedAt})
-		row := reviewRow(r, patch, used[email], now)
+		row := s.previewReviewRow(r, patch, used[email], now)
 		_ = enc.Encode(row)
 		out.Rows = append(out.Rows, row)
 	}
@@ -239,6 +273,7 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 			current, err := reviewUsage(db, []string{row.Email})
 			if err != nil {
 				out.Rows[i].Status = "failed"
+				out.Rows[i].Reason = "usage"
 				continue
 			}
 			if current[row.Email] >= row.After.Total {
@@ -246,17 +281,22 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 				continue
 			}
 		}
-		if reviewRow(fresh, patch, 0, db.NowFunc().UnixMilli()) != row {
+		if s.previewReviewRow(fresh, patch, 0, db.NowFunc().UnixMilli()) != row {
 			out.Rows[i].Status = "stale"
 			continue
 		}
 		client := fresh.ToClient()
 		v := row.After
 		client.TotalGB, client.ExpiryTime, client.Group = v.Total, v.Expiry, v.Group
-		client.Reset, client.ResetDay, client.ResetWeekday = v.Interval, v.Day, v.Weekday
-		nr, err := s.update(ib, r.Id, *client, v.Devices, true, nil)
+		client.Reset, client.ResetDay, client.ResetWeekday, client.ResetMax = v.Interval, v.Day, v.Weekday, v.ResetMax
+		writer := *s
+		writer.reviewGuard = &bulkReviewGuard{expected: r, enable: v.Enabled}
+		nr, err := writer.update(ib, r.Id, *client, v.Devices, true, nil)
 		restart = restart || nr
-		if err != nil {
+		if errors.Is(err, errStaleBulkReview) {
+			out.Rows[i].Status = "stale"
+		} else if err != nil {
+			out.Rows[i].Reason = "update"
 			out.Rows[i].Status = "failed"
 		} else {
 			out.Rows[i].Status = "applied"
@@ -264,4 +304,26 @@ func (s *ClientService) ReviewBulkEdit(ib *InboundService, emails []string, scop
 	}
 	out.ClientNodeApplyResponse = s.NodeApplyResponse()
 	return out, restart, nil
+}
+
+type bulkReviewGuard struct {
+	expected *model.ClientRecord
+	enable   bool
+}
+
+var errStaleBulkReview = errors.New("client changed after review")
+
+func (g *bulkReviewGuard) check(tx *gorm.DB) error {
+	if g == nil {
+		return nil
+	}
+	var count int64
+	r := g.expected
+	if err := tx.Model(&model.ClientRecord{}).Where("id=? AND email=? AND snapshot_revision=? AND updated_at=?", r.Id, r.Email, r.SnapshotRevision, r.UpdatedAt).Count(&count).Error; err != nil {
+		return err
+	}
+	if count != 1 {
+		return errStaleBulkReview
+	}
+	return nil
 }

@@ -85,3 +85,53 @@ func TestBulkReviewCountsCrossPanelUsage(t *testing.T) {
 		t.Fatal(row, used)
 	}
 }
+
+func TestBulkReviewLimitedRenewalAndInvalidDates(t *testing.T) {
+	n := 30
+	for _, exp := range []int64{0, 253402300799999, -36500 * 86400000, 1<<63 - 1, -1 << 63} {
+		row := reviewRow(&model.ClientRecord{TotalGB: 100, ExpiryTime: exp}, BulkReviewPatch{AddDays: 1, AddBytes: 100}, 0, 0)
+		if row.Status != "incompatible" || row.After != row.Before {
+			t.Fatal(row)
+		}
+	}
+	for _, n = range []int{0, 30} {
+		row := reviewRow(&model.ClientRecord{ResetDay: 3, ResetMax: 3}, BulkReviewPatch{Renewal: &n}, 0, 0)
+		if row.After.ResetMax != 0 || row.After.Day != 0 || row.After.Interval != n {
+			t.Fatal(row)
+		}
+	}
+}
+
+func TestBulkReviewFrozenGroupAndCanonicalName(t *testing.T) {
+	setupFrozenGroupBulkDB(t)
+	db := database.GetDB()
+	svc, ib := &ClientService{}, &InboundService{}
+	client := model.Client{Email: "grouped@example.test", Group: "staff", ID: "11111111-1111-1111-1111-111111111111", Enable: true}
+	inbound := mkInbound(t, 41001, model.VLESS, clientsSettings(t, []model.Client{client}))
+	if err := svc.SyncInbound(nil, inbound.Id, []model.Client{client}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.EnsureClientGroup(db, "vip"); err != nil {
+		t.Fatal(err)
+	}
+	page, err := svc.ListGroupClients(t.Context(), GroupClientPageParams{Group: "staff", Mode: "remove", Freeze: true})
+	if err != nil || page.Total != 1 {
+		t.Fatal(page, err)
+	}
+	scope, err := ResolveGroupBulkScope(t.Context(), "staff", page.ScopeToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group := "VIP"
+	patch := BulkReviewPatch{Group: &group}
+	preview, _, err := svc.ReviewBulkEdit(ib, nil, scope, patch, "", 0)
+	if err != nil || len(preview.Rows) != 1 || preview.Rows[0].After.Group != "vip" {
+		t.Fatal(preview, err)
+	}
+	if err := db.Model(&model.ClientRecord{}).Where("email=?", client.Email).Update("group_name", "outside").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.ReviewBulkEdit(ib, nil, scope, patch, preview.Token, preview.Until); err == nil {
+		t.Fatal("client outside frozen group was changed")
+	}
+}

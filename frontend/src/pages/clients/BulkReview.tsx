@@ -18,6 +18,8 @@ import type { GroupBulkScope } from '@/api/groupClients';
 
 const GiB = 1073741824;
 const values = z.object({
+  enabled: z.boolean().optional(),
+  resetMax: z.number().optional(),
   total: z.number(),
   expiry: z.number(),
   devices: z.number(),
@@ -31,7 +33,15 @@ const schema = z.object({
   until: z.number(),
   nodePending: z.boolean().optional(),
   nodeResults: z.array(z.object({ status: z.string() })).optional(),
-  rows: z.array(z.object({ email: z.string(), before: values, after: values, status: z.string() })),
+  rows: z.array(
+    z.object({
+      email: z.string(),
+      before: values,
+      after: values,
+      status: z.string(),
+      reason: z.string().optional(),
+    }),
+  ),
 });
 type Result = z.infer<typeof schema>;
 type Mode = 'keep' | 'add' | 'set' | 'clear';
@@ -68,7 +78,7 @@ export default function BulkReview({
     const v = input[key];
     if (key === 'group') {
       patch.group = String(v ?? '').trim();
-      if (!patch.group) valid = false;
+      if (!patch.group || new TextEncoder().encode(patch.group).length > 128) valid = false;
       continue;
     }
     const n = key === 'expiry' && m === 'set' ? new Date(String(v)).getTime() : Number(v);
@@ -109,6 +119,10 @@ export default function BulkReview({
   }
   function format(k: string, v: z.infer<typeof values>) {
     switch (k) {
+      case 'enabled':
+        return t(v.enabled ? 'enabled' : 'disabled');
+      case 'resetMax':
+        return String(v.resetMax || '∞');
       case 'total':
         return v.total ? v.total / GiB + ' GB' : '∞';
       case 'expiry':
@@ -135,9 +149,20 @@ export default function BulkReview({
     }
   }
   const diff = (r: Result['rows'][number]) =>
-    fields
+    [...fields, 'enabled', 'resetMax']
       .filter((k) => format(k, r.before) !== format(k, r.after))
-      .map((k) => label(k) + ' · ' + format(k, r.before) + ' → ' + format(k, r.after));
+      .map(
+        (k) =>
+          (k === 'enabled'
+            ? t('status')
+            : k === 'resetMax'
+              ? t('pages.clients.renewMax')
+              : label(k)) +
+          ' · ' +
+          format(k, r.before) +
+          ' → ' +
+          format(k, r.after),
+      );
   function download() {
     const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
@@ -184,6 +209,7 @@ export default function BulkReview({
                   ) : m === 'keep' ? null : k === 'group' || (k === 'expiry' && m === 'set') ? (
                     <Input
                       aria-label={label(k)}
+                      maxLength={k === 'group' ? 128 : undefined}
                       type={k === 'group' ? 'text' : 'datetime-local'}
                       disabled={busy}
                       value={String(input[k] ?? '')}
@@ -194,7 +220,16 @@ export default function BulkReview({
                       aria-label={label(k)}
                       style={{ width: '100%' }}
                       disabled={busy}
-                      min={m === 'add' ? undefined : k === 'total' ? 0.001 : 1}
+                      min={
+                        m === 'add'
+                          ? k === 'total'
+                            ? -8388607
+                            : -36500
+                          : k === 'total'
+                            ? 0.001
+                            : 1
+                      }
+                      max={k === 'total' ? 8388607 : k === 'devices' ? 1000000 : 36500}
                       precision={k === 'total' ? 3 : 0}
                       suffix={k === 'total' ? 'GB' : k === 'devices' ? undefined : label('days')}
                       value={typeof input[k] === 'number' ? input[k] : null}
@@ -246,7 +281,12 @@ export default function BulkReview({
                 title: t('status'),
                 dataIndex: 'status',
                 width: 142,
-                render: (s: string) => label(s),
+                render: (s: string, row) =>
+                  row.reason
+                    ? label(s) +
+                      ' · ' +
+                      (row.reason === 'usage' ? t('pages.clients.usageHistory') : t('update'))
+                    : label(s),
                 filters: [...new Set(rows.map((r) => r.status))].map((s) => ({
                   text: label(s),
                   value: s,

@@ -3,9 +3,11 @@ package controller
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
+	"net/http"
 )
 
 func (a *ClientController) bulkReview(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 	var req struct {
 		Emails     []string                `json:"emails"`
 		Group      string                  `json:"group"`
