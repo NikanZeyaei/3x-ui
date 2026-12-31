@@ -52,6 +52,7 @@ import type {
   ExternalLinkInput,
 } from '@/hooks/useClients';
 import { useFail2banStatusQuery, getLimitIpNotice } from '@/api/queries/useFail2banStatusQuery';
+import ClientPresets from './ClientPresets';
 import ClientRenewalFields from './ClientRenewalFields';
 import { ClientFormSchema, ClientCreateFormSchema, type ClientFormValues } from '@/schemas/client';
 import './ClientFormModal.css';
@@ -1004,6 +1005,32 @@ export default function ClientFormModal({
       >
         <FormProvider {...methods}>
           <Form className="compact-form" layout="vertical">
+            {!isEdit && (
+              <ClientPresets
+                inbounds={inbounds}
+                read={() => {
+                  const v = methods.getValues();
+                  return {
+                    ...v,
+                    expiryTime: v.delayedStart ? delayedExpiry(v.delayedDays) : v.expiryDate,
+                  };
+                }}
+                apply={({ expiryTime, ...policy }, prefix, suffix) => {
+                  const v = methods.getValues();
+                  methods.reset({
+                    ...v,
+                    ...policy,
+                    email:
+                      prefix || suffix
+                        ? prefix + RandomUtil.randomLowerAndNum(10) + suffix
+                        : v.email,
+                    delayedStart: expiryTime < 0,
+                    delayedDays: expiryTime < 0 ? delayedDaysFromExpiry(expiryTime) : 0,
+                    expiryDate: Math.max(0, expiryTime),
+                  });
+                }}
+              />
+            )}
             <Tabs
               activeKey={activeTab}
               onChange={setActiveTab}

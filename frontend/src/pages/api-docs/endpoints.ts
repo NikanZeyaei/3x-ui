@@ -1546,6 +1546,26 @@ export const sections: readonly Section[] = [
       },
       {
         method: 'GET',
+        path: '/panel/api/clients/presets',
+        summary:
+          'List saved client policy presets. No credentials or client identities are included.',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/presets',
+        summary: 'Create a client preset or replace it by ID. Existing clients are unaffected.',
+        description:
+          'start accepts never, first, now or fixed. Use days for durations, cutoff for a fixed Unix millisecond date and totalGB in GiB. Apply the resolved policy through add or bulkCreate.',
+        body: '{"name":"Trial","policy":{"start":"first","days":3,"totalGB":2,"inboundIds":[1],"trafficReset":"never","trafficResetDay":1}}',
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/clients/presets/delete',
+        summary: 'Delete a saved preset without affecting clients.',
+        body: '{"id":1}',
+      },
+      {
+        method: 'GET',
         path: '/panel/api/clients/userSuggestions',
         summary: 'Return up to 50 client emails for the routing rule user picker.',
         params: [

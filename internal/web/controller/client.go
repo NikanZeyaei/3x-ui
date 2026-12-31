@@ -59,6 +59,7 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.GET("/list", a.list)
 	g.GET("/list/paged", a.listPaged)
 	g.GET("/userSuggestions", a.userSuggestions)
+	a.registerClientPresets(g)
 	g.GET("/attachCandidates", a.attachCandidates)
 	g.GET("/detachCandidates", a.detachCandidates)
 	g.POST("/detachCandidates/freeze", a.freezeDetachCandidates)

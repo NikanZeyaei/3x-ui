@@ -27,6 +27,7 @@ import { DateTimePicker, SelectAllClearButtons, selectTagRender } from '@/compon
 import { FormField } from '@/components/form/rhf';
 import { useClients, type InboundOption } from '@/hooks/useClients';
 import { useFail2banStatusQuery, getLimitIpNotice } from '@/api/queries/useFail2banStatusQuery';
+import ClientPresets from './ClientPresets';
 import ClientRenewalFields from './ClientRenewalFields';
 import { ClientBulkAddFormSchema, type ClientBulkAddFormValues } from '@/schemas/client';
 
@@ -268,6 +269,21 @@ export default function ClientBulkAddModal({
             labelCol={{ sm: { span: 8 } }}
             wrapperCol={{ sm: { span: 14 } }}
           >
+            <ClientPresets
+              inbounds={inbounds}
+              read={() => methods.getValues()}
+              apply={(policy, prefix, suffix) => {
+                const v = methods.getValues();
+                setDelayedStart(policy.expiryTime < 0);
+                methods.reset({
+                  ...v,
+                  ...policy,
+                  emailMethod: suffix ? 3 : prefix ? 1 : 0,
+                  emailPrefix: prefix,
+                  emailPostfix: suffix,
+                });
+              }}
+            />
             <Form.Item
               label={t('pages.clients.attachedInbounds')}
               required
